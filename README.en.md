@@ -1,0 +1,82 @@
+# Pr Atelier
+
+[简体中文](README.md) · **English**
+
+**Connect Codex to Adobe Premiere Pro and let the model edit your timeline.** Describe the change in chat. Codex reads the active sequence through MCP, makes the edit in your local copy of Premiere, and brings the result and preview frames back to the conversation. You can keep editing in Premiere at any point.
+
+> Select the second clip on V1. Set exposure to +0.3 and saturation to 95. Show me the same frame before and after the edit. Leave the project unsaved.
+
+`Codex → Local MCP server → Pr Atelier panel → Premiere Pro`
+
+**v0.8.0** · Windows · [Tested in Premiere Pro 2024 (24.5.0.57)](docs/ACCEPTANCE.md#v080)
+
+## Connect Codex to Premiere
+
+### 1. Install the panel
+
+You'll need Codex, Premiere Pro 2024, Node.js 22 or later, and npm. Open PowerShell in the repository root and run these commands.
+
+```powershell
+npm.cmd ci --ignore-scripts
+npm.cmd run setup
+```
+
+The installer downloads Adobe's signing tool on first use, then signs and installs the panel locally. Restart Premiere, **open a project and a sequence**, and choose **Window → Extensions → Pr Atelier**. Keep the panel open once it shows “已就绪 · 仅本机” (ready, local only).
+
+### 2. Configure Codex
+
+Merge the following entry into `.codex/config.toml` in the trusted project you open in Codex. Replace the script path in `args` with its location on your computer. Set `PR_HOME` to the folder containing `Adobe Premiere Pro.exe`.
+
+```toml
+[mcp_servers.pr_atelier]
+command = "node"
+args = ["D:/Tools/Pr-Atelier/apps/mcp/main.mjs", "--backend", "panel", "--write", "--preview"]
+env = { PR_HOME = "C:/Program Files/Adobe/Adobe Premiere Pro 2024" }
+tool_timeout_sec = 630
+```
+
+Save the file and open a new Codex session in that project. Codex starts the MCP server automatically. Other MCP clients that support stdio can use the [JSON configuration](examples/mcp.json).
+
+### 3. Make your first edit
+
+First, check which project Codex can see.
+
+> Use pr_atelier to tell me the current project name, active sequence, frame rate, and duration. Leave the project unchanged.
+
+Once the names match, select a video clip in Premiere and ask Codex to make a small edit.
+
+> Add a sequence marker named “Possible transition” at the start of the selected clip. Park the playhead there.
+
+You'll see the marker on the timeline in Premiere. The configuration above includes `--write`, which allows direct edits to the open project. Remove it for read-only access. Keep `--backend panel` to connect to Premiere.
+
+## What else can Codex do?
+
+| Task | Try asking |
+| --- | --- |
+| [Timeline](docs/WORKFLOW.md#controls) | Pause, step back three frames, and show me that frame. |
+| [Keyframes and transitions](docs/EDITING.md) | Add a 10-frame cross dissolve between these two shots. |
+| [Speech editing](docs/STUDIO.md) | Find long pauses and repeated lines in this take. List the proposed cuts for review. |
+| [Captions and highlighting](docs/STUDIO.md) | Transcribe this Mandarin dialogue, create captions, and highlight each character in yellow as it's spoken. |
+| [Audio](docs/FINISHING.md) | The dialogue is on A1. Lower the selected music clip by 12 dB during speech and bring it back up in the gaps. |
+| [Color](docs/COLOR.md) | Use the first shot as a reference to match the exposure and color of the second. |
+| [Export](docs/WORKFLOW.md) | Export an H.264 MP4 and check for black frames, silence, and overall loudness. |
+
+## Optional features
+
+- **Previews and media analysis** need `ffmpeg` and `ffprobe` on your `PATH`. Restart Codex after adding them. These tools also power automatic mixing, shot matching, and LUT rendering.
+- **Local transcription** requires Python 3.11 and FFmpeg. Run `npm.cmd run setup:speech` to download the model. Keep both `--write` and `--preview` enabled for sequence transcription.
+- **Codex Skills** are available through `npm.cmd run setup:skills`. Open a new session in this repository to use the 13 [core Skills and workflows](docs/SKILLS.md).
+
+## Working with your project
+
+- **Direct edits** change the active timeline. Ask Codex to save the project when you're ready. File operations use `runtime/work/` under the repository by default. To use an existing folder, append `"--root", "D:/Video/MyProject"` to `args`.
+- **Save and back up your work** before [multitrack edits](docs/TIMELINE.md), changes to existing captions, word highlighting, or Bézier handle adjustments. These features use Premiere 24.5's undocumented project format and create project copies. Applying a 3D LUT adds a silent video layer above the original clip and preserves the original audio.
+- **Panel communication and speech recognition** run locally. Codex receives project information, transcripts, and requested preview frames and may send them to the model you use.
+
+If the connection fails, check that the panel is ready and run `npm.cmd run doctor` from the repository root. For a custom Premiere installation, you can store its path in the local file `runtime/pr-home.txt`. The `PR_HOME` environment variable takes precedence.
+
+Further reading in Chinese · [Workflow guide](docs/WORKFLOW.md) · [Architecture](docs/ARCHITECTURE.md) · [Test results](docs/ACCEPTANCE.md)
+
+## License
+
+Pr Atelier's original code is licensed under the [MIT License](LICENSE). Third-party dependencies, tools, and models retain their respective licenses.

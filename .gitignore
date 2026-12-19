@@ -1,0 +1,17 @@
+node_modules/
+runtime/
+.agents/
+.codex/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+__pycache__/
+*.pyc
+*.log
+*.prproj
+*.p12
+*.zxp
+.env
+.env.*
+!.env.example

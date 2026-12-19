@@ -1,0 +1,32 @@
+{
+  "name": "pr-atelier",
+  "version": "0.8.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "description": "Connect Codex to Adobe Premiere Pro and edit the active timeline through MCP.",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node apps/mcp/main.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "setup": "node scripts/setup.mjs",
+    "setup:speech": "node scripts/setup-speech.mjs",
+    "setup:skills": "node scripts/install-skills.mjs",
+    "check:skill": "node scripts/check-skills.mjs",
+    "check:router": "node --test tests/router.test.mjs",
+    "check:workflow": "node scripts/live-workflow.mjs",
+    "check:timeline": "node scripts/live-timeline.mjs",
+    "check:recovery": "node scripts/live-recovery.mjs",
+    "check:finishing": "node scripts/live-finishing.mjs",
+    "check:advanced": "node scripts/live-advanced.mjs",
+    "check:studio": "node scripts/live-studio.mjs",
+    "doctor": "node scripts/doctor.mjs",
+    "check:live": "node scripts/live.mjs",
+    "check:edit": "node scripts/live-edit.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.3",
+    "ajv": "^8.17.1",
+    "fflate": "^0.8.2"
+  }
+}

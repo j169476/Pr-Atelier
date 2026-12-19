@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'">
+<title>Pr Atelier</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#232326;color:#eaeaf2;font:13px/1.55 "Microsoft YaHei",sans-serif;padding:16px}
+header,footer{display:flex;align-items:center;justify-content:space-between;gap:10px}strong{font:600 19px/1.5 "Segoe UI",sans-serif}
+small{color:#aaaaba;letter-spacing:.08em}#state{color:#b4afff}main{margin:14px 0;border-top:1px solid #45454c;padding-top:12px}
+p{color:#bfbfce;overflow-wrap:anywhere;margin:5px 0}#event{font-size:12px}button{border-radius:15px;color:#f1f1ff;border:1px solid #72728a;background:transparent;padding:5px 16px;cursor:pointer}button:hover{background:#484866}
+</style>
+</head>
+<body>
+<header><strong>Pr Atelier</strong><small>0.4.0 / LOCAL</small></header>
+<main><b id="state">正在连接 Premiere Pro…</b>
+<p>此面板允许本机配对的客户端读取工程并执行已提交的剪辑计划。关闭面板可停止接收请求。</p></main>
+<footer><p id="event">等待客户端</p><button id="switch">暂停</button></footer>
+<script src="panel.js"></script>
+</body></html>

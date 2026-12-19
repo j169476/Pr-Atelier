@@ -1,0 +1,82 @@
+# Pr Atelier
+
+**简体中文** · [English](README.en.md)
+
+**把 Codex 接到 Adobe Premiere Pro，让大模型直接上手剪辑。** 你在对话里说想怎么改，Codex 通过 MCP 读取当前时间线、操作本机 Pr，再把结果和预览帧带回对话。你随时可以在 Pr 里接着剪。
+
+> 选中 V1 的第二个镜头，把曝光设为 +0.3，饱和度调到 95。给我看同一帧调整前后的对比，先别保存。
+
+`Codex → 本地 MCP 服务 → Pr Atelier 面板 → Premiere Pro`
+
+**v0.8.0** · Windows · 已在 Premiere Pro 2024（24.5.0.57）[实机验证](docs/ACCEPTANCE.md#v080)
+
+## 连接 Codex 和 Pr
+
+### 1. 安装面板
+
+准备好 Codex、Premiere Pro 2024、Node.js 22+ 和 npm。在仓库根目录打开 PowerShell，运行以下命令。
+
+```powershell
+npm.cmd ci --ignore-scripts
+npm.cmd run setup
+```
+
+首次安装会下载 Adobe 签名工具，并在本机签名和安装面板。重启 Pr，**打开工程和序列**，选择 **窗口 → 扩展 → Pr Atelier**。看到「已就绪 · 仅本机」后，保持面板打开。
+
+### 2. 配置 Codex
+
+在 Codex 中打开一个受信任的项目，把以下配置合并到项目的 `.codex/config.toml`。将 `args` 中的脚本路径换成本机路径，`PR_HOME` 填写包含 `Adobe Premiere Pro.exe` 的目录。
+
+```toml
+[mcp_servers.pr_atelier]
+command = "node"
+args = ["D:/Tools/Pr-Atelier/apps/mcp/main.mjs", "--backend", "panel", "--write", "--preview"]
+env = { PR_HOME = "C:/Program Files/Adobe/Adobe Premiere Pro 2024" }
+tool_timeout_sec = 630
+```
+
+保存后，在该项目中打开新的 Codex 会话。Codex 会自动启动 MCP 服务。其他支持 stdio 的 MCP 客户端可使用 [JSON 配置](examples/mcp.json)。
+
+### 3. 试一次剪辑
+
+先让 Codex 确认它连到了哪个工程。
+
+> 用 pr_atelier 告诉我当前工程名、活动序列名、帧率和时长。不要修改工程。
+
+确认无误后，在 Pr 时间线上选中一个视频片段，再发一句。
+
+> 在这个镜头的开头加一个叫「转场候选」的标记，把播放头停在那里。
+
+回到 Pr 就能在时间线上看到标记。上面的配置已开启 `--write`，允许直接修改当前工程。只想查看时移除该参数。保留 `--backend panel` 才会连接真实的 Pr。
+
+## 还可以让 Codex 做什么
+
+| 任务 | 试着这样说 |
+| --- | --- |
+| [时间线](docs/WORKFLOW.md#controls) | 暂停，往回走 3 帧，给我看这一帧。 |
+| [关键帧与转场](docs/EDITING.md) | 给这两个镜头之间加 10 帧交叉溶解。 |
+| [语音剪辑](docs/STUDIO.md) | 找出口播中的长停顿和重复句，先列出建议剪掉的时间段。 |
+| [字幕与逐字高亮](docs/STUDIO.md) | 把这段中文对白转成字幕，读到哪个字就把它标成黄色。 |
+| [混音](docs/FINISHING.md) | A1 是对白。说话时把选中的配乐压低 12 dB，停顿时恢复。 |
+| [调色](docs/COLOR.md) | 参考第一个镜头，调整第二个镜头的曝光和颜色。 |
+| [导出](docs/WORKFLOW.md) | 导出 H.264 MP4，检查黑帧、静音和整体响度。 |
+
+## 按需启用
+
+- **预览与媒体分析**　将 `ffmpeg` 和 `ffprobe` 加入 `PATH`，重新启动 Codex。画面对比、自动混音、镜头匹配和 LUT 渲染都需要它们。
+- **本地转写**　准备 Python 3.11 和 FFmpeg，运行 `npm.cmd run setup:speech` 下载模型。转写活动序列需保留 `--write` 和 `--preview`。
+- **Codex Skill**　运行 `npm.cmd run setup:skills`，在本仓库打开新会话即可使用 13 个[基础 Skill 和分级工作流](docs/SKILLS.md)。
+
+## 使用须知
+
+- **工程与文件**　直接编辑会改变当前时间线，保存工程需单独下达指令。文件操作默认使用仓库下的 `runtime/work/`。也可在 `args` 中追加 `"--root", "D:/Video/MyProject"`，指向已有的工作目录。
+- **编辑副本**　[多轨精剪](docs/TIMELINE.md)、已有字幕编辑、逐字高亮和贝塞尔手柄依赖 Pr 24.5 的非公开工程格式，会生成工程副本。使用前请先保存进度并备份。应用三维 LUT 会生成上层无声视频，保留原片和音轨。
+- **数据去向**　面板通信和语音识别在本机完成。工程信息、转写文本和请求的预览帧会返回 Codex，可能发送给所用模型。
+
+连接异常时，确认面板处于就绪状态，在仓库根目录运行 `npm.cmd run doctor`。若 Pr 安装在自定义目录，可将路径单独写入本机的 `runtime/pr-home.txt`。环境变量 `PR_HOME` 优先。
+
+[操作指南](docs/WORKFLOW.md) · [架构](docs/ARCHITECTURE.md) · [实测记录](docs/ACCEPTANCE.md)
+
+## 许可证
+
+Pr Atelier 的自有代码采用 [MIT 许可证](LICENSE)。第三方依赖、工具和模型沿用各自的许可证。
