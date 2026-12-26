@@ -18,7 +18,7 @@ export function workspace(location) {
     let current = root
     for (const [i, part] of parts.entries()) {
       ensure(part && !/[. ]$|[<>:"|?*\x00-\x1f]/.test(part) && !reserved.test(part),
-        'PATH', 'Expected a safe workspace-relative path.')
+        'PATH', 'Use a workspace-relative path such as edits/shot.mov. Omit drive, leading slash and parent segments.')
       current = path.join(current, part)
       const stat = fs.lstatSync(current, { throwIfNoEntry: false })
       if (create && i === parts.length - 1) {
@@ -32,6 +32,16 @@ export function workspace(location) {
   }
   return {
     root,
+    project(file) {
+      ensure(path.extname(file).toLowerCase() === '.prproj', 'EXTENSION', 'Expected an existing .prproj file.')
+      const target = resolve(file)
+      const stat = fs.statSync(target)
+      ensure(stat.isFile() && stat.nlink === 1 && stat.size > 0, 'PATH', 'Expected a nonempty unlinked project file.')
+      return target
+    },
+    relative(file) {
+      if (this.contains(file)) return path.relative(root, fs.realpathSync(file)).split(path.sep).join('/')
+    },
     contains(file) {
       try {
         return path.isAbsolute(file) && inside(file) && inside(fs.realpathSync(file)) &&

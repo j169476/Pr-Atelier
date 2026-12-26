@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto'
-import { contracts } from './contracts.mjs'
+import { contracts, maxOperations } from './contracts.mjs'
+import { openProject } from './open-project.mjs'
 import { ensure, failure } from './errors.mjs'
-import { confirm, prepare, summary, ownSequence } from './plan.mjs'
+import { confirm, prepare, summary, ownSequence, maxPayloadBytes } from './plan.mjs'
 import { mediaInfo, preview } from './media.mjs'
 import { guardEdits, locate } from './effects.mjs'
 import { readSrt, writeSrt } from './captions.mjs'
@@ -19,10 +20,11 @@ import { checkpoints } from './checkpoints.mjs'
 import { changes } from './change-summary.mjs'
 import { bindRun, execution, openCheckpoint, readiness } from './execution.mjs'
 
-function inspect({ state, revision }, { section = 'all', offset = 0, limit = 200 }) {
+function inspect({ state, revision }, { section = 'all', offset = 0, limit = 200 }, ws) {
   const { version, project, items, sequences } = state
   const active = ownSequence(state) ? state.active : null
   const data = { revision, version, project: project && { name: project.name, id: project.id }, summary: summary(state) }
+  if (project && ws) data.project.file = ws.relative(project.path)
   if (state.active && !active) data.warning = 'The visible timeline belongs to another project. Activate a sequence in this project.'
   if (section === 'all' || section === 'project') data.sequences = sequences
   if (section === 'all' || section === 'items') data.items = items.slice(offset, offset + limit)
@@ -55,6 +57,14 @@ export function createSession(options) {
   async function call(name, args, signal, notify, snapshot) {
     validate(name, args)
     const read = () => snapshot || host({ action: 'inspect' }, signal)
+    if (name === 'pr_open_project') {
+      ensure(!applying, 'BUSY', 'Another write is running.')
+      applying = true
+      try {
+        playback = undefined
+        return await openProject(options, journal, args, signal, notify)
+      } finally { applying = false }
+    }
     if (name==='pr_run') {
       // Reading a complete timeline during playback can block until the end.
       // The panel checks the project and sequence again on the transport command.
@@ -79,7 +89,7 @@ export function createSession(options) {
       try {
         const ping = await host({ action: 'ping' }, signal)
         connection = { online: true, panelVersion: ws ? ping.panelVersion : undefined }
-      } catch (err) { connection = { online: false, reason: err.message } }
+      } catch (err) { connection = { online: false, code:err.code, reason: err.message } }
       const speech = ws ? speechStatus() : undefined
       if (name === 'pr_route') {
         let snapshot
@@ -93,6 +103,8 @@ export function createSession(options) {
         try { state=(await read()).state } catch(err) { signal?.throwIfAborted(); connection.inspectError=err.code || 'FAILED' }
       }
       return { backend, connection, write, preview: !!pixels && !!ws, workspace: ws?.root, timeUnit: 'seconds',
+        limits: { maxOperations, maxPayloadBytes, payload: 'resolved operations, UTF-8 JSON', maxPanelRequestBytes: ws ? 262144 : undefined },
+        paths: ws ? { base: 'workspace', example: 'edits/shot.mov', absolute: false, links: false } : undefined,
         ready:ws ? readiness(options,connection,state) : undefined,
         speech, trackBase:0, ...available, routing:'Use pr_route with a task to check host and sequence requirements.',
         constraints: ['Changes are not atomic. Save a working copy before editing.', 'Plans expire in ten minutes. Do not retry a failed write without inspecting.'] }
@@ -137,7 +149,15 @@ export function createSession(options) {
       return { revision, effectRevision: r.effectRevision, ...(r.sample || r.effects),
         at: args.at ?? 0, timeOrigin: 'clip start', clipStart: clip.start, clipEnd: clip.end }
     }
-    if (name === 'pr_inspect') return inspect(await read(), args)
+    if (name === 'pr_inspect') {
+      const current = await read()
+      const data = inspect(current, args, ws)
+      if (args.section === 'captions') {
+        ensure(ownSequence(current.state), 'NO_SEQUENCE', 'Activate a sequence in this project.')
+        data.captions = await savedProject(options, current.state, current.revision, { captionSummary:true }, signal)
+      }
+      return data
+    }
     if (name === 'pr_job') return job(args.jobId)
     if (name === 'pr_verify') {
       ensure(!!args.jobId !== !!args.revision, 'INVALID_ARGUMENT', 'Supply either revision or jobId.')
@@ -204,7 +224,7 @@ export function createSession(options) {
         signal?.throwIfAborted()
         const finish=(result,files=[],edits=[],extra={})=>{
           playback=plan.transport?.op==='play'?{state:result.state,revision:result.revision}:undefined
-          plan.result={jobId:plan.id,completed:result.completed,revision:result.revision,files,edits,
+          plan.result={jobId:plan.id,phase:'done',completed:result.completed,revision:result.revision,files,edits,
             analysis:plan.finishing?.analysis,
             effectRevision:result.effectRevision,effectClipId:plan.guard.effectClipId,
             before:summary(state),after:summary(result.state),changes:changes(state,result.state,plan.ops,edits),...extra}
@@ -304,7 +324,7 @@ export function createSession(options) {
     }
     const { state, revision } = await read()
     ensure(revision === args.revision, 'STALE', 'Project changed. Inspect and re-plan.')
-    const { stamps, resolved } = prepare(state, ops, ws)
+    const { stamps, resolved, payloadBytes } = prepare(state, ops, ws)
     const finishing=await finishingPlan(host,state,revision,ops[0],signal,ws)
     const expanded=finishing?.native
     if (expanded) validate('pr_plan',{revision,operations:expanded})
@@ -337,7 +357,8 @@ export function createSession(options) {
     if (ops[0].op === 'editSaved') warnings.push('Experimental Pr 24.5 saved data. Opens a NEW copy. Unsaved edits stay in the original. Verify native rendering and adjacent curve segments.')
     if (ops[0].op === 'timelineEdit') warnings.push('Experimental Pr 24.5 saved project. Back up first. Opens a sibling based only on disk state. Review all affected tracks, linked items and caption timing. Partial captions keep their original text.')
     if (ops[0].edge === 'cut') warnings.push('Insufficient handles can lead to repeated frames or a shifted transition. Check the resulting cut.')
-    return { planId: id, revision, target: summary(state), operations: ops, preview,
+    return { planId: id, phase: 'planned', next: 'pr_apply', revision, target: summary(state), operations: ops, preview,
+      batch: { operationCount: ops.length, payloadBytes },
       analysis:analysis && {language:analysis.language,cues:analysis.cues,...analysis.cleanup}, expires: new Date(expires).toISOString(), warnings }
   }
   return {

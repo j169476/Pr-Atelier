@@ -61,6 +61,41 @@ function project(xml, sequence) {
   return { body, track, blobs, sequence, blockRefs, hashRefs }
 }
 
+// Inspect just the active saved sequence. Track references are sparse, and
+// the same project may contain many unrelated caption collections.
+function captionSummary(xml, sequenceId) {
+  const sequence = bodies(xml, 'Sequence').get(sequenceId)
+  ensure(sequence, 'UNSAVED', 'Save the active sequence before inspecting subtitles.')
+  const groups = bodies(xml, 'DataTrackGroup')
+  const tracks = bodies(xml, 'CaptionDataClipTrack')
+  const items = bodies(xml, 'CaptionDataClipTrackItem')
+  const result = []
+  const flag = (body, tag) => {
+    const value = body.match(new RegExp('<' + tag + '>(true|false)</' + tag + '>'))?.[1]
+    return value === undefined ? null : value === 'true'
+  }
+  for (const [, id] of sequence.matchAll(/<Second ObjectRef="(\d+)"/g)) {
+    const group = groups.get(id)
+    if (!group) continue
+    for (const [, index, uid] of group.matchAll(/<Track Index="(\d+)" ObjectURef="([a-fA-F0-9-]+)"/g)) {
+      const body = tracks.get(uid)
+      if (!body) continue
+      const ids = references(body)
+      let first = Infinity, last = -Infinity
+      for (const ref of ids) {
+        const item = items.get(ref)
+        const start = ticks(item, 'Start'), end = ticks(item, 'End')
+        ensure(Number.isFinite(start) && end > start, 'CAPTION_TRACK', 'Unsupported saved cue timing.')
+        first = Math.min(first, start)
+        last = Math.max(last, end)
+      }
+      result.push({ track:Number(index), uid, count:ids.length, start:ids.length ? first / TPS : null,
+        end:ids.length ? last / TPS : null, muted:flag(body,'IsMuted'), locked:flag(body,'IsLocked') })
+    }
+  }
+  return result
+}
+
 function subtitles(doc, index) {
   const { uid, ids, frame, locked } = doc.track('Data', index)
   ensure(frame > 0 && ids.length <= 500, 'CAPTION_TRACK', 'Expected up to 500 saved subtitles with a known frame rate.')
@@ -196,6 +231,7 @@ export function shape(rows, i, controls) {
 export async function savedProject({ ws, host }, state, revision, op, signal) {
   const { xml, savedRevision } = load(ws, state)
   const base = { revision, savedRevision, savedOnly: true, sequenceId: state.active.id }
+  if (op.captionSummary) return { ...base, tracks:captionSummary(xml, state.active.id) }
   if(op.timelineInfo) return {...base,...inspectTimeline(xml,state.active)}
   const doc = project(xml, state.active)
   if (!op.op && op.track !== undefined) return { ...base, ...subtitles(doc, op.track) }

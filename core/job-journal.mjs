@@ -36,12 +36,14 @@ export function jobJournal(ws) {
     let record
     try { record = JSON.parse(fs.readFileSync(file,'utf8')) }
     catch { throw fault('JOURNAL','Incomplete job receipt. Inspect files and timeline before proceeding.') }
-    ensure(record?.jobId === id && hash.test(record.before), 'JOURNAL','Invalid job receipt identity.')
+    // A verified launch can start with no connected host and no prior revision.
+    ensure(record?.jobId === id && (hash.test(record.before) || (record.startup === true && record.before === null)),
+      'JOURNAL','Invalid job receipt identity.')
     return record
   }
   return {
     start(plan) {
-      store(plan.id,'start',{ before:plan.revision, operations:plan.requested || plan.ops.map(x => x.op) })
+      store(plan.id,'start',{ before:plan.revision, startup:plan.startup, operations:plan.requested || plan.ops.map(x => x.op) })
     },
     step(id,progress) {
       const file=location(id,'steps')
@@ -56,7 +58,7 @@ export function jobJournal(ws) {
       const result = r && { jobId:plan.id, completed:r.completed, revision:r.revision, files:r.files,
         effectRevision:r.effectRevision, effectClipId:r.effectClipId, before:r.before, after:r.after,
         checkpoint:r.checkpoint, changes:r.changes }
-      store(plan.id,'finish',{ before:plan.revision, phase:plan.phase, result,progress:plan.progress,
+      store(plan.id,'finish',{ before:plan.revision, startup:plan.startup, phase:plan.phase, result,progress:plan.progress,
         error:plan.error && {code:plan.error.code, completed:plan.error.completed} })
     },
     list({offset=0,limit=20}={}) {
@@ -80,7 +82,7 @@ export function jobJournal(ws) {
       const start = read(id,'start')
       ensure(start, 'UNKNOWN_JOB','No submitted job found in this workspace. Inspect before retrying.')
       const end = read(id,'finish')
-      if (end) ensure(end.before === start.before &&
+      if (end) ensure(end.before === start.before && end.startup === start.startup &&
         ((end.phase === 'done' && end.result?.jobId === id && hash.test(end.result?.revision)) ||
          (end.phase === 'failed' && !end.result)), 'JOURNAL','Inconsistent job outcome. Inspect the project.')
       let progress=end?.progress

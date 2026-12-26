@@ -5,6 +5,8 @@ import { preset } from './installation.mjs'
 import { resolveNative, confirmEdit } from './effects.mjs'
 import { prepareCaptions } from './captions.mjs'
 
+export const maxPayloadBytes = 245759
+
 const solo = new Set(['newProject', 'copy', 'sequence', 'openSequence', 'insert', 'removeClip', 'exportXML', 'exportMedia', 'transition', 'addEffect', 'captions', 'karaoke', 'speechCut', 'assembly', 'audioLevel', 'lumetri'])
 const projectOps = new Set(['newProject', 'copy', 'save', 'bin', 'import', 'subclip', 'sequence', 'openSequence'])
 const extensions = { newProject: 'prproj', copy: 'prproj', exportXML: 'xml', exportMedia: 'mp4' }
@@ -100,8 +102,11 @@ export function prepare(state, operations, ws) {
     }
     return op
   })
-  ensure(Buffer.byteLength(JSON.stringify(resolved)) < 245760, 'SIZE', 'Split the plan into smaller batches.')
-  return { resolved, stamps }
+  const payloadBytes = Buffer.byteLength(JSON.stringify(resolved))
+  ensure(payloadBytes <= maxPayloadBytes, 'SIZE',
+    'Resolved operations use ' + payloadBytes + ' UTF-8 bytes. Maximum ' + maxPayloadBytes + '. Split the plan into smaller batches.',
+    { field:'resolved', operationCount:resolved.length, payloadBytes, maxPayloadBytes })
+  return { resolved, stamps, payloadBytes }
 }
 
 export function summary(s) {

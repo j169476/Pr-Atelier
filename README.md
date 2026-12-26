@@ -8,7 +8,9 @@
 
 `Codex → 本地 MCP 服务 → Pr Atelier 面板 → Premiere Pro`
 
-**v0.8.0** · Windows · 已在 Premiere Pro 2024（24.5.0.57）[实机验证](docs/ACCEPTANCE.md#v080)
+**v0.8.1** · Windows · Premiere Pro 2024（24.5）· [实机验证与限制](docs/ACCEPTANCE.md#v081)
+
+从 0.8.0 升级时，更新仓库并重启 MCP 服务即可。已安装的 0.4.0 面板可继续使用。
 
 ## 连接 Codex 和 Pr
 
@@ -69,6 +71,8 @@ tool_timeout_sec = 630
 
 ## 使用须知
 
+- **打开工程**　启用 `--write` 后，用 `pr_open_project({"file":"edit/片头.prproj","launch":true})` 请求打开已有工作区工程。省略 `launch` 只核对路径。若检测到其他工程正在编辑，会停下并保留当前工程。首次使用仍需按安装步骤启用面板。
+- **按帧验收**　用 `pr_preview({"frame":752})` 取从 0 开始计数的序列帧。用 `pr_inspect({"section":"captions"})` 查看 Pr 24.5 已保存字幕轨的条数与起止时间。[批次限制、启动诊断和导出回执](docs/WORKFLOW.md#project-open)
 - **工程与文件**　直接编辑会改变当前时间线，保存工程需单独下达指令。文件操作默认使用仓库下的 `runtime/work/`。也可在 `args` 中追加 `"--root", "D:/Video/MyProject"`，指向已有的工作目录。
 - **编辑副本**　[多轨精剪](docs/TIMELINE.md)、已有字幕编辑、逐字高亮和贝塞尔手柄依赖 Pr 24.5 的非公开工程格式，会生成工程副本。使用前请先保存进度并备份。应用三维 LUT 会生成上层无声视频，保留原片和音轨。
 - **数据去向**　面板通信和语音识别在本机完成。工程信息、转写文本和请求的预览帧会返回 Codex，可能发送给所用模型。

@@ -1,5 +1,39 @@
 # 从素材到成片
 
+<a id="project-open"></a>
+
+## 打开并核对工作区工程
+
+先用 `pr_capabilities({})` 查看 `connection.online` 和 `ready.projectFile`。所有文件参数都相对于 `workspace`。例如根目录是 `D:/Video` 时，传 `edit/片头.prproj`。工作区内的工程可用 `pr_inspect({}).project.file` 核对。模板的副本有时沿用同一文档 ID，核对时也要看路径。
+
+在已启用面板的机器上，`--backend panel --write` 提供 `pr_open_project`。省略 `launch` 只核对已打开工程。需要打开时传入以下参数。
+
+```json
+{"file":"edit/片头.prproj","launch":true}
+```
+
+| 观察结果 | 如何继续 |
+| --- | --- |
+| `launched:false` | 目标已在前台工程中，无需再次启动。核对返回的 `project.file` 和 `summary`。 |
+| `launched:true` | 已发出一次打开请求，面板回读到同一路径及修订。空工程允许没有活动序列。 |
+| `PROJECT_OPEN` | 检测到另一工程，未发出启动请求。先核对正在编辑的版本。 |
+| `BUSY` 或 `PAIRING` | 检查面板暂停状态和连接文件，恢复后再检查当前工程。 |
+| `UNCONFIRMED` | 启动后 45 秒内没有确认目标、出现异名工程或等待中断。检查欢迎页、对话框和扩展状态，用 `pr_job` 和 `pr_inspect` 核对，避免重复启动。 |
+
+首次安装仍需在 Premiere 中启用扩展。离线只说明面板不可达，无法据此断定 Premiere 已退出。启动请求只允许工作区内已有的普通 `.prproj`，不会代替用户保存、关闭工程或操作系统对话框。
+
+## 批次与导出状态
+
+`pr_capabilities.limits` 报告每批最多 32 步。解析路径等参数后的操作数组上限为 245759 个 UTF-8 字节，CEP 的完整请求上限为 262144 字节。前者按紧凑 JSON 计算，见计划的 `batch.operationCount` 和 `batch.payloadBytes`。超限时看错误的 `detail`。例如 35 条独立标记可以分成 23 和 12 条，先提交第一批再取新修订。含生成 ID 或需要单独提交的操作要按依赖划分。
+
+`pr_export` 返回 `phase:"planned"` 和 `next:"pr_apply"` 时还没有创建文件。复核文件名和范围后，把同一会话的 `planId` 与 `revision` 交给 `pr_apply`。收到 `phase:"done"` 时检查 `files` 中的文件名、字节数和导出指纹。需要再次核实时把 `jobId` 交给 `pr_verify`。
+
+## 按帧预览和字幕检查
+
+序列预览二选一，用 `pr_preview({"frame":752})` 指定零基帧，或用 `pr_preview({"at":5})` 指定秒数。在起始时码为零的 24 fps 序列中，第 752 号帧对应 `00:00:31:08`。截断为 31.333333 秒会落到上一帧。返回的 `at` 表示帧起始秒数，`timecode` 来自宿主，包含序列起始时码。源素材仍使用 `file` 和 `at`。
+
+常规 `pr_inspect` 的 `active.tracks` 只列音视频。单独传 `{"section":"captions"}` 可检查工作区内 Pr 24.5 活动序列的保存版字幕。结果在 `captions.tracks`，含轨道下标、条数、起止秒数、静音和锁定标志。缺少的标志或空轨的时间为 `null`。该读数忽略未保存改动，无法判断最终成片中字幕是否可见。查看文字时再用 `pr_caption_track`。
+
 ## 直接控制
 
 把需要立即执行的操作交给 `pr_run`。例如用下面一组参数跳到第 5 秒、静音第二条音频轨并添加标记。

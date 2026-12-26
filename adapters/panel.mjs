@@ -8,10 +8,11 @@ export function panel(file = path.join(process.env.APPDATA || path.join(os.homed
     let session
     try {
       session = JSON.parse(await fs.readFile(file, 'utf8'))
-    } catch {
-      throw fault('OFFLINE', 'Open Window > Extensions > Pr Atelier in Premiere Pro 2024.')
+    } catch (err) {
+      if (err.code === 'ENOENT') throw fault('OFFLINE', 'Open Window > Extensions > Pr Atelier in Premiere Pro 2024.')
+      throw fault('PAIRING', 'Cannot read the session. Reopen the Pr Atelier panel.')
     }
-    const { token, port, version } = session
+    const { token, port, version } = session || {}
     if (version !== 1 || !/^[a-f0-9]{64}$/.test(token) || !Number.isInteger(port) || port <= 0 || port > 65535) {
       throw fault('PAIRING', 'Reopen the Pr Atelier panel.')
     }

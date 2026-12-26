@@ -8,7 +8,9 @@
 
 `Codex → Local MCP server → Pr Atelier panel → Premiere Pro`
 
-**v0.8.0** · Windows · [Tested in Premiere Pro 2024 (24.5.0.57)](docs/ACCEPTANCE.md#v080)
+**v0.8.1** · Windows · Premiere Pro 2024 (24.5) · [Test results and limitations](docs/ACCEPTANCE.md#v081)
+
+Upgrading from 0.8.0? Update the repository and restart the MCP server. Keep your existing 0.4.0 panel.
 
 ## Connect Codex to Premiere
 
@@ -69,6 +71,9 @@ You'll see the marker on the timeline in Premiere. The configuration above inclu
 
 ## Working with your project
 
+- **Open a project** with `pr_open_project({"file":"edit/intro.prproj","launch":true})` and `--write`. Omit `launch` to check the active path only. If a different project is detected, it stays active. Enable the panel first during installation. A timeout leaves the launch unconfirmed. Inspect Premiere before retrying.
+- **Check individual frames** with `pr_preview({"frame":752})`. Sequence frames start at zero. For media files, use seconds. Request `pr_inspect({"section":"captions"})` for counts and time ranges from the saved Premiere 24.5 sequence.
+- **Check limits and exports** with `pr_capabilities.limits` and the returned `phase`. A `planned` export still needs `pr_apply`. A successful commit returns `done` and the output files.
 - **Direct edits** change the active timeline. Ask Codex to save the project when you're ready. File operations use `runtime/work/` under the repository by default. To use an existing folder, append `"--root", "D:/Video/MyProject"` to `args`.
 - **Save and back up your work** before [multitrack edits](docs/TIMELINE.md), changes to existing captions, word highlighting, or Bézier handle adjustments. These features use Premiere 24.5's undocumented project format and create project copies. Applying a 3D LUT adds a silent video layer above the original clip and preserves the original audio.
 - **Panel communication and speech recognition** run locally. Codex receives project information, transcripts, and requested preview frames and may send them to the model you use.

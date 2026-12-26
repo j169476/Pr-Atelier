@@ -45,6 +45,7 @@ export function readiness(options,connection,state) {
   const supported=/^24\.5\./.test(state?.version) && ['0.3.0','0.4.0'].includes(connection.panelVersion)
   return {
     host:state?.version,project:state?.project?.name,sequence:active?state.active.name:null,
+    projectFile:workspace ? ws.relative(state.project.path) : undefined,
     inWorkspace:workspace,control:!!write && !!state?.project,preview:!!preview && active && !!ws,
     snapshot:!!write && workspace && active,restore:!!write && !!ws && connection.online && ['0.3.0','0.4.0'].includes(connection.panelVersion),
     playback:!!write && active && connection.panelVersion==='0.4.0',

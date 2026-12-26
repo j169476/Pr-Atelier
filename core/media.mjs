@@ -31,22 +31,37 @@ async function thumbnail(input, at, signal) {
   ensure(result.length > 8 && result.toString('hex', 0, 8) === '89504e470d0a1a0a', 'NO_FRAME', 'No video frame at this time.')
   return result
 }
-export async function preview(ws, host, { file, at, revision }, signal) {
+export async function preview(ws, host, { file, at, frame, revision }, signal) {
+  ensure((at === undefined) !== (frame === undefined), 'INVALID_ARGUMENT', 'Choose at or frame, exclusively.')
+  ensure(frame === undefined || (!file && Number.isSafeInteger(frame) && frame >= 0),
+    'INVALID_ARGUMENT', 'Use a zero-based sequence frame. Source media requires at in seconds.')
   ensure(!file || !revision, 'INVALID_ARGUMENT', 'Specify file or revision, exclusively.')
   if (file) return { data: { source: 'media', file, at }, image: await thumbnail(ws.input(file), at, signal) }
   const { state, revision: actual } = await host({ action: 'inspect' }, signal)
   revision ??= actual
   ensure(actual === revision, 'STALE', 'Inspect the current sequence.')
-  ensure(ownSequence(state) && at < state.active.end, 'RANGE', 'No frame at this sequence time in the active project.')
+  ensure(ownSequence(state), 'RANGE', 'Activate a sequence in this project.')
+  let sample = at
+  if (frame !== undefined) {
+    const ticks = Number(state.active.ticksPerFrame)
+    ensure(Number.isSafeInteger(ticks) && ticks > 0, 'TIME', 'Invalid sequence timebase.')
+    // Sample inside the frame so QE cannot truncate a rounded boundary to its neighbor.
+    // Report the frame start and leave the sequence zero point to the host.
+    at = frame * ticks / 254016000000
+    sample = (frame + 0.25) * ticks / 254016000000
+  }
+  ensure(sample < state.active.end, 'RANGE', 'No frame at this sequence time in the active project.')
   const tmp = await fs.mkdtemp(path.join(ws.root, '.preview-'))
   const output = path.join(tmp, 'frame.png')
   try {
-    const result = await host({ action: 'frame', output, revision, at }, signal)
+    const result = await host({ action: 'frame', output, revision, at: sample }, signal)
     for (let i = 0; i < 50; i++) {
       const frames = (await fs.readdir(tmp)).filter(f => /\.png$/i.test(f))
       if (frames.length === 1) {
         const image = await thumbnail(path.join(tmp, frames[0]), 0, signal)
-        return { data: { source: 'sequence', at, revision, timecode: result.timecode }, image }
+        const data = { source: 'sequence', at, revision, timecode: result.timecode }
+        if (frame !== undefined) data.frame = frame
+        return { data, image }
       }
       await delay(100, undefined, { signal })
     }

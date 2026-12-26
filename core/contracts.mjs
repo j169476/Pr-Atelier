@@ -10,7 +10,9 @@ const choice = (...values) => ({ type: 'string', enum: values })
 const array = (items, maxItems) => ({ type: 'array', items, minItems: 1, maxItems })
 const integer = maximum => ({ type: 'integer', minimum: 0, maximum })
 const id = str(), name = str(), at = { type: 'number', minimum: 0, maximum: 86400 }
-const bool = { type: 'boolean' }, index = integer(255), file = str(512)
+const bool = { type: 'boolean' }, index = integer(255)
+const file = { ...str(512), description: 'Workspace-relative path, e.g. edits/shot-01.mov. No drive, parent traversal or links.' }
+export const maxOperations = 32
 const revision = { type: 'string', pattern: '^[0-9a-f]{64}$' }
 const scalar = { type: 'number', minimum: -1000000, maximum: 1000000 }
 const value = { anyOf: [scalar, bool, { type: 'array', minItems: 2, maxItems: 2, items: scalar }] }
@@ -116,8 +118,9 @@ export function contracts({ write, preview, backend }) {
   const tools = [
     tool('pr_capabilities', 'Report backend, connection, permissions, conventions and available operations.', obj({})),
     tool('pr_help', 'Describe a tool or a plan operation. Omit topic for workflow.', obj({ topic: name }, [])),
-    tool('pr_inspect', 'Read project, bins, sequences, markers and timeline. Use returned IDs and revision for planning.',
-      obj({ section: choice('all', 'project', 'items', 'timeline'), offset: integer(100000), limit: integer(1000) }, [])),
+    tool('pr_inspect', 'Read project, bins, sequences, markers and timeline. Use returned IDs and revision for planning.' +
+      (real ? ' Request captions separately for saved Pr 24.5 subtitle track summaries.' : ''),
+      obj({ section: choice('all', 'project', 'items', 'timeline', ...(real ? ['captions'] : [])), offset: integer(100000), limit: integer(1000) }, [])),
     tool('pr_verify', 'Compare current revision with a prior revision or check an applied job.', obj({ revision, jobId: uuid }, [])),
     tool('pr_route', 'List the Skill catalog with {}. Supply a task to check current L0–L3 guidance. A style needs its version. Presets require a matching style. Advisory only.',
       obj({task:choice(...Object.keys(tasks)), technique:str(64),style:str(64),version:{type:'integer',minimum:1,maximum:999},preset:str(64),
@@ -142,14 +145,16 @@ export function contracts({ write, preview, backend }) {
   )
   if (real) tools.push(tool('pr_history','List workspace checkpoints (default) or recent jobs, even offline. Supply checkpointId to verify one snapshot.',
     obj({kind:choice('checkpoints','jobs'),checkpointId:uuid,offset:integer(100000),limit:{type:'integer',minimum:1,maximum:100}},[])))
-  if (preview && real) tools.push(tool('pr_preview', 'Get a PNG at seconds on the active timeline (QE). Optional revision checks the target. Supply file for a source frame.',
-    obj({ file, at, revision }, ['at'])))
+  if (preview && real) tools.push(tool('pr_preview', 'Get a timeline PNG by zero-based frame or at (seconds). Optional revision checks the sequence. For source media use file and at.',
+    obj({ file, at, frame:frameNumber, revision }, [])))
   if (write) {
+    if (real) tools.push(tool('pr_open_project', 'Verify an existing workspace .prproj. Set launch=true to start Premiere once if offline or empty. Never switches away from a detected active project. Check pr_inspect after a timeout.',
+      obj({ file, launch:bool }, ['file']), false))
     tools.push(
       tool('pr_run', 'Run operations immediately, auto-reading missing revisions. For audio, Lumetri, color match, LUT or addEffect, omit clipId to use one selected clip of that kind. Example {"operations":[{"op":"step","frames":1}]}. See pr_help for fields or pr_plan for review.',
-        obj({revision,operations:array({type:'object',properties:{op:choice(...available.map(o=>o.properties.op.const))},required:['op']},32)},['operations']),false),
+        obj({revision,operations:array({type:'object',properties:{op:choice(...available.map(o=>o.properties.op.const))},required:['op']},maxOperations)},['operations']),false),
       tool('pr_plan', 'Validate edits without modifying Premiere. Times in seconds. Inspect returned plan before pr_apply.',
-        obj({ revision, operations: array({ oneOf: available }, 32) })),
+        obj({ revision, operations: array({ oneOf: available }, maxOperations) })),
       tool('pr_apply', 'Commit an unexpired plan once. Non-atomic. Query pr_job after interruption.',
         obj({ planId: uuid, revision }), false),
       tool('pr_job', 'Look up a plan or started job by its plan ID. Panel workspaces retain submitted job receipts after restart.', obj({ jobId: uuid })),
@@ -167,8 +172,13 @@ export function contracts({ write, preview, backend }) {
     validate(key, args) {
       const check = checks.get(key)
       ensure(check, 'UNAVAILABLE', 'Tool disabled or unknown. See pr_capabilities.')
+      if ((key === 'pr_run' || key === 'pr_plan') && Array.isArray(args?.operations)) {
+        ensure(args.operations.length <= maxOperations, 'INVALID_ARGUMENT',
+          'Received ' + args.operations.length + ' operations. Maximum ' + maxOperations + '. Split the batch and refresh revision after each commit.',
+          { field:'operations.length', operationCount:args.operations.length, maxOperations })
+      }
       if (!check(args)) {
-        if (key === 'pr_plan' && Array.isArray(args.operations)) {
+        if (key === 'pr_plan' && Array.isArray(args?.operations)) {
           for (const [i, action] of args.operations.entries()) {
             const spec = available.find(schema => schema.properties.op.const === action?.op)
             ensure(spec, 'INVALID_ARGUMENT', 'Unknown or disabled operation at index ' + i + '.')
