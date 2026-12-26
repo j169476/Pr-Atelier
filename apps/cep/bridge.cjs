@@ -28,9 +28,9 @@ async function dispatch(host, req) {
       return error('JSX_FAILURE', 'Premiere did not return JSON. Reopen the panel and check for modal dialogs.')
     }
   }
-  if (req.action === 'ping') return { version: 1, panelVersion: '0.4.0' }
+  if (req.action === 'ping') return { version: 1, panelVersion: '0.5.0' }
   if (req.action === 'catalog') return send(req)
-  if (!['inspect', 'execute', 'frame', 'effects','mediaPath'].includes(req.action)) return error('BAD_ACTION', 'Unknown action')
+  if (!['inspect', 'execute', 'frame', 'effects','mediaPath','lifecycle'].includes(req.action)) return error('BAD_ACTION', 'Unknown action')
   // Playback changes the structural revision on every frame. The fixed
   // transport commands bind the open project and sequence directly in JSX.
   if (req.action==='execute' && req.operations && req.operations.length===1 && ['play','pause'].includes(req.operations[0].op)) {

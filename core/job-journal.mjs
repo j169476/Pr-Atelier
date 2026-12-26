@@ -55,7 +55,7 @@ export function jobJournal(ws) {
     finish(plan) {
       // Exclude raw media, speech, caption text and operator arguments.
       const r = plan.result
-      const result = r && { jobId:plan.id, completed:r.completed, revision:r.revision, files:r.files,
+      const result = r && { jobId:plan.id, completed:r.completed, revision:r.revision, exited:r.exited, files:r.files,
         effectRevision:r.effectRevision, effectClipId:r.effectClipId, before:r.before, after:r.after,
         checkpoint:r.checkpoint, changes:r.changes }
       store(plan.id,'finish',{ before:plan.revision, startup:plan.startup, phase:plan.phase, result,progress:plan.progress,

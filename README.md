@@ -8,9 +8,9 @@
 
 `Codex → 本地 MCP 服务 → Pr Atelier 面板 → Premiere Pro`
 
-**v0.8.2** · Windows · Premiere Pro 2024（24.5）· [实机验证与限制](docs/ACCEPTANCE.md#v082)
+**v0.8.3** · Windows · Premiere Pro 2024（24.5）· [实机验证与限制](docs/ACCEPTANCE.md#v083)
 
-从 0.8.0 升级时，更新仓库并重启 MCP 服务即可。已安装的 0.4.0 面板可继续使用。
+**升级 0.8.3 时同时更新面板。** 先正常退出 Premiere，更新源码后运行 `npm.cmd run setup`，再重连 MCP。新版 CEP 0.5.0 在 Premiere 初始化时加载，支持从欢迎页原生新建工程。旧面板无法执行新增的三个工具。
 
 ## 连接 Codex 和 Pr
 
@@ -72,6 +72,7 @@ tool_timeout_sec = 630
 
 ## 使用须知
 
+- **原生新建与退出**　`pr_new_project({"file":"edit/新工程.prproj","launch":true})` 在已有目录创建空工程，不需要模板。仅打开该工程时，向 `pr_save_project` 传入相对路径 `file` 和当前 `revision`，会一并保存手动修改。要退出，向 `pr_quit` 传相同路径、保存后返回的修订及一次性 `saveId`。需要同一会话，回执有效期十分钟。只请求正常退出，保留原生提示。[完整步骤](docs/WORKFLOW.md#native-project)
 - **打开工程**　启用 `--write` 后，用 `pr_open_project({"file":"edit/片头.prproj","launch":true})` 请求打开已有工作区工程。省略 `launch` 只核对路径。若检测到其他工程正在编辑，会停下并保留当前工程。首次使用仍需按安装步骤启用面板。冷启动最多等待 120 秒。可用 `pr_job` 跟踪阶段和耗时。超时后先核对工程与面板，避免重复启动。
 - **按帧验收**　用 `pr_preview({"frame":752})` 取从 0 开始计数的序列帧。用 `pr_inspect({"section":"captions"})` 查看 Pr 24.5 已保存字幕轨的条数与起止时间。[批次限制、启动诊断和导出回执](docs/WORKFLOW.md#project-open)
 - **工程与文件**　直接编辑会改变当前时间线，保存工程需单独下达指令。文件操作默认使用仓库下的 `runtime/work/`。也可在 `args` 中追加 `"--root", "D:/Video/MyProject"`，指向已有的工作目录。

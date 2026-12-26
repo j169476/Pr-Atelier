@@ -5,6 +5,8 @@ description: Select Premiere Pro projects and sequences, organize bins, save a c
 
 # Projects and copies
 
+With panel 0.5.0, `pr_new_project({"file":"edit/new.prproj","launch":true})` starts an empty host when needed. Pick a new path. With only this project open, explicitly save all changes using `pr_save_project` with `file` and `revision`. To exit, pass its `file` path, returned `revision` and one-use `saveId` to `pr_quit` within ten minutes in the same session. Preserve native prompts. Never retry a timed-out write blindly.
+
 Use `pr_open_project({"file":"edit/intro.prproj"})` to verify an existing workspace path. Add `"launch":true` only to request startup. A detected different project blocks launch. After a timeout, inspect the host before retrying. Project copies can share IDs.
 
 Match the project and sequence with `pr_inspect`. A visible timeline may belong to another project. Use `openSequence` alone with `sequenceId` from `sequences[].id`. Refresh IDs after switching or creating a `bin`. Use `binId` for its parent. `newProject` needs no open project.

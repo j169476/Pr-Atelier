@@ -85,8 +85,55 @@ var prAtelier = (function () {
         }
     }
 
+    function projectsOpen() {
+        try {
+            var n = app.projects.numProjects;
+            if (typeof n === 'number' && n >= 0 && n === Math.floor(n)) return n;
+        } catch (_) {}
+        return null;
+    }
+
+    function sameDocument(p, file, id) {
+        return p && p.path && p.documentID && String(p.documentID) === id &&
+            new File(p.path).fsName === new File(file).fsName;
+    }
+
+    function singleProject(file, id) {
+        check(projectsOpen() === 1 && sameDocument(app.projects[0], file, id) &&
+            sameDocument(app.project, file, id), 'Expected just the requested project');
+    }
+
+    function nativeProject(req) {
+        var f = new File(req.file), p, v;
+        check(/\.prproj$/i.test(f.fsName), 'Invalid project file');
+        if (req.command === 'create') {
+            check(projectsOpen() === 0 && !app.isDocumentOpen(), 'Close other projects first');
+            notExists(f.fsName);
+            check(app.newProject(f.fsName), 'Cannot create project');
+            p = app.project;
+            check(p && p.documentID, 'Missing new project');
+            singleProject(f.fsName, String(p.documentID));
+        } else {
+            singleProject(f.fsName, req.projectId);
+            check(f.exists, 'Project is missing');
+            if (req.command === 'quit') {
+                // Keep Premiere's own save prompt for edits outside the structural revision.
+                app.quit();
+                return {quitting: true};
+            }
+            check(req.command === 'save', 'Invalid project command');
+            v = app.project.save();
+            check(v === 0 || v === true, 'Save failed');
+            singleProject(f.fsName, req.projectId);
+        }
+        check(new File(f.fsName).exists, 'Expected a saved project');
+        return {state: snapshot()};
+    }
+
     function snapshot() {
-        var state = {version: String(app.version), project: null, items: [], sequences: [], active: null};
+        var state = {version: String(app.version), projectCount: projectsOpen(), project: null, items: [], sequences: [], active: null};
+        // On the 24.5 welcome screen app.project is a native placeholder whose path getter throws.
+        if (state.projectCount === 0) return state;
         var p = app.project, i, seq, a, m, markers;
         if (!p || !p.path) return state;
         state.project = {id: String(p.documentID), name: String(p.name), path: String(p.path)};
@@ -342,7 +389,7 @@ var prAtelier = (function () {
         case 'captions':
             return addCaptions(p, s, op);
         case 'newProject':
-            check(!p || !p.path, 'Close the current project first');
+            check(projectsOpen() === 0 && !app.isDocumentOpen(), 'Close the current project first');
             check(app.newProject(op.output), 'Cannot create project');
             break;
         case 'copy':
@@ -360,7 +407,7 @@ var prAtelier = (function () {
             break;
         case 'save':
             v = p.save();
-            check(v !== false && new File(p.path).exists, 'Save failed');
+            check((v === 0 || v === true) && new File(p.path).exists, 'Save failed');
             break;
         case 'bin':
             check((op.binId ? find(op.binId) : p.rootItem).createBin(op.name), 'Cannot create bin');
@@ -493,6 +540,7 @@ var prAtelier = (function () {
                 return json(result);
             }
             previous = null;
+            if (req.action === 'lifecycle') return json(nativeProject(req));
             if (req.action === 'frame') return frame(req);
             check(req.action === 'execute', 'Invalid action');
             if (req.effectClipId && json(effects(app.project.activeSequence, req.effectClipId, 0)) !== pendingEffects) {

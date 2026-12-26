@@ -1,5 +1,25 @@
 # 从素材到成片
 
+<a id="native-project"></a>
+
+## 从零进程到重新打开
+
+使用 Windows、Premiere 24.5、签名面板 0.5.0 和 `--backend panel --write`。安装面板前正常退出 Premiere。确认 Codex 已按 README 配置公共目录变量。首次调用需要工作区内一个已经存在的父目录。以下步骤中省略的值都来自前一步的回执。
+
+1. 用 `pr_capabilities` 检查连接。用 `pr_new_project({"file":"edit/新工程.prproj","launch":true})` 打开无工程参数的 Premiere，等待面板在线后调用原生新建。目标已存在、打开了其他工程、工程数未知或已有进程但面板离线时会停下。省略 `launch` 要求面板已经在线。
+2. 核对 `created`、`project.file`、`project.id` 和 `summary`。例如用 `pr_run({"operations":[{"op":"bin","name":"回读验证"}]})` 添加一个素材箱，再用 `pr_inspect({"section":"project"})` 取最新修订。
+3. 确认要保存全部修改后，用 `pr_save_project` 传入 `file` 和最新 `revision`。检查返回的 `saved`、`file.sha256` 和 `saveId`。一次性凭据只在该 MCP 会话有效，十分钟后过期。其他写操作会使其失效。
+4. 获准退出时，调用 `pr_quit`，传入相同的相对路径字符串 `file`、保存回执中的 `revision` 和 `saveId`。此操作不会主动保存、放弃修改或关闭其他工程。确认 `exited:true` 和 `pr_job` 的 `done`。退出作业的 `pr_verify` 仅核对历史回执，返回 `recordedOnly:true`。
+5. 调用 `pr_open_project({"file":"edit/新工程.prproj","launch":true})`，核对原路径和文档 ID。用 `pr_inspect({"section":"items"})` 检查素材箱。保存作业可用 `pr_verify` 比较修订和磁盘摘要。
+
+### 失败时怎么处理
+
+- `PROJECT_OPEN`、`PROJECT_MISMATCH` 或 `PROCESS` 提示工程数量、身份或进程不符合预期。先检查现场。不会自动关闭原有工程。
+- `STALE` 或 `SAVE_REQUIRED` 提示已发生变化或没有合适的保存回执。重新检查，确认可以保存后再操作。
+- `UNCONFIRMED` 表示结果尚未确认。用 `pr_job` 和 `pr_inspect` 查看状态，核对进程、文件与原生保存提示。避免重复新建、保存或退出。
+
+无参数启动等待面板最多 120 秒，新建和保存的宿主响应各最多 120 秒，退出确认预算为 45 秒。Codex 示例的 630 秒工具超时可覆盖冷启动及新建。进程检查使用 Windows 自带 PowerShell 只读查询 PID、启动时间与安装路径。没有可靠的全量未保存标志，结构修订可能遗漏手工效果编辑，原生保存提示仍然有效。测试期间保持客户端连接。
+
 <a id="project-open"></a>
 
 ## 打开并核对工作区工程

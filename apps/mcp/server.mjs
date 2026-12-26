@@ -4,7 +4,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js'
 
 export async function serve(session) {
-  const server = new Server({ name: 'pr-atelier', version: '0.8.2' }, { capabilities: { tools: {} } })
+  const server = new Server({ name: 'pr-atelier', version: '0.8.3' }, { capabilities: { tools: {} } })
   server.setRequestHandler(ListToolsRequestSchema, () => ({ tools: session.tools }))
   server.setRequestHandler(CallToolRequestSchema, async ({ params }, extra) => {
     const progressToken=params._meta?.progressToken

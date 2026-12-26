@@ -148,6 +148,13 @@ export function contracts({ write, preview, backend }) {
   if (preview && real) tools.push(tool('pr_preview', 'Get a timeline PNG by zero-based frame or at (seconds). Optional revision checks the sequence. For source media use file and at.',
     obj({ file, at, frame:frameNumber, revision }, [])))
   if (write) {
+    if (real) tools.push(
+      tool('pr_new_project', 'Create a native empty .prproj at a new workspace path. With launch=true, start Premiere without a template if stopped. Requires panel 0.5.0 and zero open projects.',
+        obj({ file, launch:bool }, ['file']), false),
+      tool('pr_save_project', 'Explicitly save the sole open workspace project including manual changes. Returns a same-session saveId and file digest.',
+        obj({ file, revision }), false),
+      tool('pr_quit', 'Request normal Premiere exit after pr_save_project. Use the same file, returned revision and single-use saveId within ten minutes. Keeps native prompts. Never forces exit.',
+        obj({ file, revision, saveId:uuid }), false))
     if (real) tools.push(tool('pr_open_project', 'Verify an existing workspace .prproj. Set launch=true to start Premiere once if offline or empty. Never switches away from a detected active project. Allow 120s for panel readiness. After a timeout check pr_job and pr_inspect before retrying.',
       obj({ file, launch:bool }, ['file']), false))
     tools.push(

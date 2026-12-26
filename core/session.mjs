@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { contracts, maxOperations } from './contracts.mjs'
+import { projectLifecycle, projectProof } from './lifecycle.mjs'
 import { openProject } from './open-project.mjs'
 import { ensure, failure } from './errors.mjs'
 import { confirm, prepare, summary, ownSequence, maxPayloadBytes } from './plan.mjs'
@@ -23,7 +24,7 @@ import { bindRun, execution, openCheckpoint, readiness } from './execution.mjs'
 function inspect({ state, revision }, { section = 'all', offset = 0, limit = 200 }, ws) {
   const { version, project, items, sequences } = state
   const active = ownSequence(state) ? state.active : null
-  const data = { revision, version, project: project && { name: project.name, id: project.id }, summary: summary(state) }
+  const data = { revision, version, projectCount:state.projectCount, project: project && { name: project.name, id: project.id }, summary: summary(state) }
   if (project && ws) data.project.file = ws.relative(project.path)
   if (state.active && !active) data.warning = 'The visible timeline belongs to another project. Activate a sequence in this project.'
   if (section === 'all' || section === 'project') data.sequences = sequences
@@ -42,6 +43,8 @@ export function createSession(options) {
   const plans = new Map()
   const journal = ws && backend === 'panel' ? jobJournal(ws) : null
   const versions = journal && checkpoints(ws)
+  const lifecycle = projectLifecycle(options, journal)
+  const commands = new Map([['pr_new_project','create'], ['pr_save_project','save'], ['pr_quit','quit']])
   let applying = false
   let playback
   const get = id => {
@@ -57,12 +60,15 @@ export function createSession(options) {
   async function call(name, args, signal, notify, snapshot) {
     validate(name, args)
     const read = () => snapshot || host({ action: 'inspect' }, signal)
-    if (name === 'pr_open_project') {
+    if (name === 'pr_open_project' || commands.has(name)) {
       ensure(!applying, 'BUSY', 'Another write is running.')
       applying = true
       try {
         playback = undefined
-        return await openProject(options, journal, args, signal, notify)
+        if (commands.has(name)) return await lifecycle.run(commands.get(name), args, signal, notify)
+        const opened = await openProject(options, journal, args, signal, notify)
+        if (opened.launched) lifecycle.changed()
+        return opened
       } finally { applying = false }
     }
     if (name==='pr_run') {
@@ -162,6 +168,9 @@ export function createSession(options) {
     if (name === 'pr_verify') {
       ensure(!!args.jobId !== !!args.revision, 'INVALID_ARGUMENT', 'Supply either revision or jobId.')
       const record = args.jobId ? job(args.jobId) : null
+      if (record?.operations?.[0] === 'quit') return {
+        matches:record.phase === 'done' && record.result?.exited === true, phase:record.phase, recordedOnly:true,
+        notice:'Historical process exit receipt. This does not describe a later Premiere session.' }
       const applied = record?.result
       if (record && !applied && ['failed','unconfirmed'].includes(record.phase)) {
         const current=await read()
@@ -187,12 +196,19 @@ export function createSession(options) {
         try { exportMatch = ws.exportStamp(exported.file) === exported.exportStamp }
         catch { exportMatch = false }
       }
+      let projectMatch
+      if (exported?.sha256 && ['createProject','saveProject'].includes(record?.operations?.[0])) {
+        try {
+          projectMatch = !!current.state.project && ws.relative(current.state.project.path) === exported.file &&
+            (await projectProof(ws, exported.file, signal)).sha256 === exported.sha256
+        } catch { signal?.throwIfAborted(); projectMatch = false }
+      }
       let checkpointMatch
       if (applied?.checkpoint) {
         try { checkpointMatch=versions.inspect(applied.checkpoint.checkpointId).savedRevision===applied.checkpoint.savedRevision }
         catch { checkpointMatch=false }
       }
-      return { matches: matches && savedMatch !== false && exportMatch !== false && checkpointMatch!==false, savedMatch, effectsMatch, exportMatch, checkpointMatch,
+      return { matches: matches && savedMatch !== false && exportMatch !== false && checkpointMatch!==false && projectMatch!==false, projectMatch, savedMatch, effectsMatch, exportMatch, checkpointMatch,
         revision: current.revision, expected, summary: summary(current.state) }
     }
     if (name === 'pr_apply') {
@@ -204,6 +220,7 @@ export function createSession(options) {
       if (Date.now() >= plan.expires) plan.phase = 'expired'
       ensure(plan.phase !== 'expired', 'EXPIRED', 'Plan expired.')
       applying = true
+      lifecycle.changed()
       plan.phase = 'running'
       let recorded = false
       try {

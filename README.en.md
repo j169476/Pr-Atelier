@@ -8,9 +8,9 @@
 
 `Codex → Local MCP server → Pr Atelier panel → Premiere Pro`
 
-**v0.8.2** · Windows · Premiere Pro 2024 (24.5) · [Test results and limitations](docs/ACCEPTANCE.md#v082)
+**v0.8.3** · Windows · Premiere Pro 2024 (24.5) · [Test results and limitations](docs/ACCEPTANCE.md#v083)
 
-Upgrading from 0.8.0? Update the repository and restart the MCP server. Keep your existing 0.4.0 panel.
+**Upgrade the panel with 0.8.3.** Quit Premiere normally, update the source, run `npm.cmd run setup` and reconnect the MCP server. CEP 0.5.0 loads at application initialization so you can create a project from the welcome screen. The three new tools require this panel.
 
 ## Connect Codex to Premiere
 
@@ -74,6 +74,7 @@ You'll see the marker on the timeline in Premiere. The configuration above inclu
 
 ## Working with your project
 
+- **Create, save and quit.** Use `pr_new_project({"file":"edit/new.prproj","launch":true})` in an existing directory. No template is required. With that project alone open, call `pr_save_project` with its relative `file` and current `revision`. This includes pending manual edits. To quit, pass the same path, the returned revision and the one-use `saveId` to `pr_quit` in the same session within ten minutes. The tool keeps Premiere’s native prompts and verifies process exit.
 - **Open a project** with `pr_open_project({"file":"edit/intro.prproj","launch":true})` and `--write`. Omit `launch` to check the active path only. If a different project is detected, it stays active. Enable the panel first during installation. Cold starts allow up to 120 seconds for panel readiness. Check `pr_job` for the current stage and elapsed time. After a timeout, inspect Premiere before retrying.
 - **Check individual frames** with `pr_preview({"frame":752})`. Sequence frames start at zero. For media files, use seconds. Request `pr_inspect({"section":"captions"})` for counts and time ranges from the saved Premiere 24.5 sequence.
 - **Check limits and exports** with `pr_capabilities.limits` and the returned `phase`. A `planned` export still needs `pr_apply`. A successful commit returns `done` and the output files.

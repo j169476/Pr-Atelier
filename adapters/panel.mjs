@@ -18,7 +18,9 @@ export function panel(file = path.join(process.env.APPDATA || path.join(os.homed
     }
     // Opening and indexing a large working copy can outlast a normal panel
     // request. Keep the short pre-dispatch deadline even for slow host work.
-    const timeout = request.operations?.some(op => op.op === 'exportMedia') ? 600000
+    const nativeWrite = request.action === 'lifecycle' && ['create','save'].includes(request.command)
+    const timeout = nativeWrite || request.starting === true ? 120000
+      : request.operations?.some(op => op.op === 'exportMedia') ? 600000
       : request.operations?.some(op => op.op === 'openRevision') ? 120000 : 30000
     const controller = AbortSignal.timeout(timeout)
     let result

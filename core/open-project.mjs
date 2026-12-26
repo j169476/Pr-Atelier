@@ -8,12 +8,13 @@ import { executable, premiere } from './installation.mjs'
 import { fingerprint } from './workspace.mjs'
 import { summary } from './plan.mjs'
 
-async function launchPremiere(target) {
+export async function launchPremiere(target) {
   ensure(path.isAbsolute(executable), 'INSTALLATION', 'Set PR_HOME to the absolute Premiere installation directory.')
   try {
-    const child = spawn(executable, [target], { cwd: premiere, detached: true, stdio: 'ignore' })
+    const child = spawn(executable, target === undefined ? [] : [target], { cwd: premiere, detached: true, stdio: 'ignore' })
     await once(child, 'spawn')
     child.unref()
+    return child.pid
   } catch {
     throw fault('LAUNCH', 'Could not start Premiere. Check PR_HOME or run npm run doctor.')
   }
@@ -70,7 +71,7 @@ export async function openProject({ host, ws, launchProject = launchPremiere, st
       let snapshot
       try {
         waiting.throwIfAborted()
-        snapshot = await host({ action: 'inspect' }, waiting)
+        snapshot = await host({ action: 'inspect', starting:true }, waiting)
       } catch (err) {
         if (!['OFFLINE', 'BUSY'].includes(err.code) || waiting.aborted) throw err
         stage = err.code === 'BUSY' ? 'panel busy' : 'panel offline'

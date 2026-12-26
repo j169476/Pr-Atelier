@@ -68,7 +68,7 @@ try {
   assert.equal(path.relative(workDir, state.project?.path || ''), expected, 'Open scripts/demo.mjs --open first.')
   assert.equal(state.items.length, 7)
   const caps = await ok('pr_capabilities')
-  assert.equal(caps.connection.panelVersion, '0.4.0')
+  assert.equal(caps.connection.panelVersion, '0.5.0')
   assert.ok(caps.speech.installed && caps.speech.sequencePreset)
   fixtures()
   await submit({ file: id + '.prproj' }, 'pr_checkpoint')

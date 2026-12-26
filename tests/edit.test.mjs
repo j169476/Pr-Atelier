@@ -21,7 +21,7 @@ const check = (op, p = param) => validateStream({ ...binding, ...op }, effect(p)
 
 test('panel-only tools are discoverable but disabled on mock; read-only cannot plan', () => {
   const real = contracts({ backend: 'panel', write: true, preview: true })
-  assert.equal(real.tools.length, 24)
+  assert.equal(real.tools.length, 27)
   assert.equal(real.operations.length, 39)
   for (const key of ['pr_catalog','pr_effects','pr_captions','pr_transcribe','pr_caption_track','pr_curve','pr_speech_cut','pr_open_project']) {
     assert.ok(real.tools.find(t => t.name === key))

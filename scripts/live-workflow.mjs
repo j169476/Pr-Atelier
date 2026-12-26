@@ -123,7 +123,7 @@ try {
   console.log('BEGIN',id,'from',expected)
   const cap = await ok('pr_capabilities')
   assert.ok(cap.connection.online && cap.write && cap.preview && cap.speech.installed)
-  assert.equal(cap.connection.panelVersion,'0.4.0')
+  assert.equal(cap.connection.panelVersion,'0.5.0')
   await choose({task:'project'})
   studioMedia(file('-speech.mp4'),'0.5')
   exec(['-n','-f','lavfi','-i','testsrc2=size=640x360:rate=25','-f','lavfi','-i','sine=frequency=330:sample_rate=48000',

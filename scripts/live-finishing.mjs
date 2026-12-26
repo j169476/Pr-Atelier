@@ -36,7 +36,7 @@ async function render(name){
 }
 try {
   const caps=await ok('pr_capabilities')
-  assert.equal(caps.connection.panelVersion,'0.4.0')
+  assert.equal(caps.connection.panelVersion,'0.5.0')
   const start=await ok('pr_inspect')
   const source=start.project?.name
   if(source==='Pr-Atelier-Test.prproj') assert.equal(start.summary.items,7)

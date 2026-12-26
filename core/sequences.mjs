@@ -134,7 +134,7 @@ export async function applySequence(options, state, revision, op, signal) {
   } else {
     const { staging,srt } = preview
     const entries = karaoke(op,frameTime(state.active))
-    ensure(['0.3.0','0.4.0'].includes((await host({action:'ping'},signal)).panelVersion),'PANEL','Reopen the Pr Atelier panel.')
+    ensure(['0.3.0','0.4.0','0.5.0'].includes((await host({action:'ping'},signal)).panelVersion),'PANEL','Reopen the Pr Atelier panel.')
     await step([{op:'copy',file:staging}])
     ensure(result.state.active?.id === state.active.id, 'STALE', 'Active sequence changed during Save As.')
     const readTrack = track => savedProject(options,result.state,result.revision,{track},signal)
