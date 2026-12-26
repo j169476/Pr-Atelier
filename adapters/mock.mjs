@@ -90,7 +90,7 @@ export function mock() {
     saveAs(file) { this.name = path.win32.basename(file); this.path = file; files.add(file); return true },
     save() { return true },
     importFiles(paths, _, parent) {
-      for (const file of paths) parent.children.push(media(path.win32.basename(file)))
+      for (const file of paths) parent.children.push({...media(path.win32.basename(file)),getMediaPath:()=>file})
       return true
     },
     createNewSequenceFromClips(name, list) {

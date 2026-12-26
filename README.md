@@ -8,9 +8,11 @@
 
 `Codex → 本地 MCP 服务 → Pr Atelier 面板 → Premiere Pro`
 
-**v0.8.3** · Windows · Premiere Pro 2024（24.5）· [实机验证与限制](docs/ACCEPTANCE.md#v083)
+**v0.8.4** · Windows · Premiere Pro 2024（24.5）· [实机验证与限制](docs/ACCEPTANCE.md#v084)
 
-**升级 0.8.3 时同时更新面板。** 先正常退出 Premiere，更新源码后运行 `npm.cmd run setup`，再重连 MCP。新版 CEP 0.5.0 在 Premiere 初始化时加载，支持从欢迎页原生新建工程。旧面板无法执行新增的三个工具。
+**升级到 0.8.4 时请一并安装 CEP 0.5.1。** 正常退出 Premiere，更新源码后运行 `npm.cmd run setup`，再重连 MCP。新面板提供导入路径映射和按 ID 重命名序列。工程原生新建、保存和退出仍可使用。
+
+当 Premiere 缩短带斜杠的序列名时，检查回执中的 `sequenceId` 和 `actualName`。可以直接改名，无需重建。新增[按帧批量标记、1:1 局部预览和黑场取样](docs/WORKFLOW.md#shot-review)。
 
 ## 连接 Codex 和 Pr
 

@@ -21,12 +21,22 @@ export function workspace(location) {
         'PATH', 'Use a workspace-relative path such as edits/shot.mov. Omit drive, leading slash and parent segments.')
       current = path.join(current, part)
       const stat = fs.lstatSync(current, { throwIfNoEntry: false })
-      if (create && i === parts.length - 1) {
-        ensure(!stat, 'EXISTS', 'Choose a new output filename.')
-      } else {
-        ensure(stat && !stat.isSymbolicLink() && inside(fs.realpathSync(current)), 'PATH', 'Missing or linked workspace path.')
-        if (i < parts.length - 1) ensure(stat.isDirectory(), 'PATH', 'Parent must be a directory.')
+      const segment = parts.slice(0, i + 1).join('/')
+      if (create) {
+        const detail = { segment, index:i, part }
+        ensure(!stat?.isSymbolicLink() && !(stat?.isFile() && stat.nlink > 1),
+          'LINK', 'Linked workspace path: ' + segment + '. Use a direct path.', detail)
+        if (i === parts.length - 1) {
+          ensure(!stat, 'EXISTS', 'Output already exists: ' + segment + '. Choose a new filename.', detail)
+          continue
+        }
+        ensure(stat, 'PARENT_MISSING', 'Create the missing parent directory first: ' + segment, detail)
+        ensure(stat.isDirectory(), 'PARENT_NOT_DIRECTORY', 'Expected a directory: ' + segment, detail)
+        ensure(inside(fs.realpathSync(current)), 'LINK', 'Path resolves outside the workspace: ' + segment, detail)
+        continue
       }
+      ensure(stat && !stat.isSymbolicLink() && inside(fs.realpathSync(current)), 'PATH', 'Missing or linked workspace path.')
+      if (i < parts.length - 1) ensure(stat.isDirectory(), 'PATH', 'Parent must be a directory.')
     }
     return current
   }

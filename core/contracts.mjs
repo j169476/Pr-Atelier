@@ -30,12 +30,16 @@ op('snapshot', 'Keep a restorable copy of the saved workspace project without sw
 op('restoreCheckpoint','Open a saved checkpoint in a new sibling .prproj. Use alone.',{checkpointId:uuid,file,savedRevision:revision},['checkpointId','file'])
 op('save', 'Save the working project, including outstanding manual edits. Must be last.', {})
 op('bin', 'Create a project bin.', { name, binId: id }, ['name'])
-op('import', 'Import files from the workspace.', { files: array(file, 64), binId: id }, ['files'])
+op('import', 'Import workspace files. Panel 0.5.1 returns ordered file and itemId pairs in edits[].items.', { files: array(file, 64), binId: id }, ['files'])
 op('subclip', 'Make a bounded subclip from source seconds, keeping audio and video. Reinspect for its new media ID.', { itemId: id, name, start: at, end: at })
-op('sequence', 'Make a sequence from media in the supplied order. Use alone.', { name, itemIds: array(id, 100) })
+op('sequence', 'Create and verify a new sequence from ordered media. Avoid path separators. Read edits[].actualName and sequenceId. Use alone.', { name, itemIds: array(id, 100) })
+op('renameSequence', 'Rename one sequence by ID without activating it. Use alone with a plain, unique name and panel 0.5.1.', { sequenceId:id, name })
 op('openSequence', 'Activate an existing sequence. Use alone.', { sequenceId: id })
 op('insert', 'Insert media, shifting later clips. Track indices are zero-based. Use alone.', { itemId: id, at, videoTrack: index, audioTrack: index })
 op('marker', 'Add a sequence marker, optionally a duration marker.', { at, name, comments: str(1024), end: at }, ['at','name'])
+op('markers', 'Plan alone. Add up to 128 sequence markers at unique zero-based frames. Optional endFrame is exclusive. Unique keys are stored in the visible comments as [PrAtelier:key]. Exact matches are skipped. Conflicting keys or occupied start frames stop the plan.',
+  { items:array(obj({ key:str(64), frame:integer(100000000), name, comments:str(900), endFrame:integer(100000000) },
+    ['key','frame','name']),128) })
 op('range', 'Set sequence In and Out in seconds.', { start: at, end: at })
 op('seek', 'Move the playhead to seconds.', { at })
 op('play','Start normal program playback. Use alone.',{})
@@ -130,8 +134,10 @@ export function contracts({ write, preview, backend }) {
     obj({ directory: file, file }, [])))
   if (real) tools.push(
     tool('pr_timeline','Read the saved Pr 24.5 working sequence, track locks, native link groups and frame spans. Save edits before relying on this snapshot.',obj({})),
-    tool('pr_quality', 'Scan the first video and audio streams of a workspace file for suspected black, still or quiet intervals, loudness and true peak. Up to 600 seconds per window.',
-      obj({file, start:at, end:at, blackSeconds:range(0.04,60), frozenSeconds:range(0.1,60), silenceSeconds:range(0.05,60), silenceDb:range(-90,-10)},['file'])),
+    tool('pr_quality', 'Scan up to 600 seconds for black, still or quiet intervals, loudness and true peak. Optional intentRanges annotate candidates in absolute file seconds without suppressing them. With --preview, evidence:{} adds a first/middle/last PNG and source pixel measurements for black and frozen candidates (offset 0, limit 3, highlightThreshold 64).',
+      obj({file, start:at, end:at, blackSeconds:range(0.04,60), frozenSeconds:range(0.1,60), silenceSeconds:range(0.05,60), silenceDb:range(-90,-10),
+        intentRanges:array(obj({start:at,end:at,label:str(80),type:choice('black','frozen','silence')},['start','end','label']),16),
+        ...(preview && {evidence:obj({offset:integer(499),limit:{...integer(4),minimum:1},highlightThreshold:{...integer(255),minimum:1}},[])})},['file'])),
     tool('pr_transcribe', 'Offline speech recognition. Supply file, or revision for a temporary Premiere WAV mixdown (--write --preview). Up to 600 seconds. Returns timed cues. Use words for karaoke, cleanup for silence, filler, phrase and repeat detection.',
       obj({ file, revision, start:at, end:at, ...detection, words:bool, cleanup:bool }, [])),
     tool('pr_caption_track', 'Read native Pr 24.5 subtitle items, text, color runs, styles and appearance and savedRevision from the saved working copy.', obj({ track: index })),
@@ -145,11 +151,12 @@ export function contracts({ write, preview, backend }) {
   )
   if (real) tools.push(tool('pr_history','List workspace checkpoints (default) or recent jobs, even offline. Supply checkpointId to verify one snapshot.',
     obj({kind:choice('checkpoints','jobs'),checkpointId:uuid,offset:integer(100000),limit:{type:'integer',minimum:1,maximum:100}},[])))
-  if (preview && real) tools.push(tool('pr_preview', 'Get a timeline PNG by zero-based frame or at (seconds). Optional revision checks the sequence. For source media use file and at.',
-    obj({ file, at, frame:frameNumber, revision }, [])))
+  if (preview && real) tools.push(tool('pr_preview', 'Get a timeline PNG by zero-based frame or at (seconds). Optional revision checks the sequence. For source media use file and at. Default fits 960x540. Optional crop returns 1:1 pixels from the top left of the sequence or auto-oriented media, up to 1024x1024. Reports imageSize, sourceSize, captured frameSize and scale on both axes.',
+    obj({ file, at, frame:frameNumber, revision, crop:obj({ x:integer(65535), y:integer(65535),
+      width:{ ...integer(1024), minimum:1 }, height:{ ...integer(1024), minimum:1 } }) }, [])))
   if (write) {
     if (real) tools.push(
-      tool('pr_new_project', 'Create a native empty .prproj at a new workspace path. With launch=true, start Premiere without a template if stopped. Requires panel 0.5.0 and zero open projects.',
+      tool('pr_new_project', 'Create a native empty .prproj at a new workspace path. Parent directories must already exist. With launch=true, start Premiere without a template if stopped. Requires panel 0.5.0 or 0.5.1 and zero open projects.',
         obj({ file, launch:bool }, ['file']), false),
       tool('pr_save_project', 'Explicitly save the sole open workspace project including manual changes. Returns a same-session saveId and file digest.',
         obj({ file, revision }), false),

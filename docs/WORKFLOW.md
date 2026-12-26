@@ -1,10 +1,56 @@
 # 从素材到成片
 
+<a id="shot-review"></a>
+
+## 导入、建序列与逐帧审片
+
+新建前在工作区准备好父目录。对新文件路径，`PARENT_MISSING` 表示上级不存在，`PARENT_NOT_DIRECTORY` 表示上级是文件，`LINK` 表示路径含链接，`EXISTS` 表示目标已被占用。`detail.segment` 显示首个有问题的相对路径，`detail.index` 从零开始。路径错误不会触发启动。
+
+1. 用 `import` 导入素材，在 `edits[].items` 中按请求顺序读取 `file` 和 `itemId`。不同目录的同名文件按源路径匹配。重复路径或多个候选的 ID 留空，核对素材箱后再选。旧面板缺少源路径回执，升级到 0.5.1 才能直接取得映射。
+2. 单独提交 `sequence`，用上一步的素材 ID 排列 `itemIds`。名称含斜杠或反斜杠时，计划会提示宿主可能把名称当作路径。核对新增且已激活的序列 ID、素材顺序、片段覆盖和总长。读回名称变化时，回执在 `edits[0]` 保留 `requestedName`、`actualName`、`sequenceId` 及警告。不同镜头的音视频轨道覆盖不一致时检查 `mixedStreamIndexes`。音频素材或无声素材本身可能只有一类轨道。
+3. 如需更正名称，将下列示例中的 ID 换成回执中的 ID，调用 `pr_run`。选择未占用且不含路径分隔符的名称。改名不切换序列，保存需另行执行。
+
+```json
+{"operations":[{"op":"renameSequence","sequenceId":"sequence-id","name":"Main Cut 60p"}]}
+```
+
+### 帧标记
+
+`markers` 单独使用。一次 1–128 项，受 245759 字节的总载荷上限约束。起始帧从零开始，结束帧排他。每个键 1–64 字符，写入可见备注前缀 `[PrAtelier:key]`，不要删除前缀。预检时同一批内重复键、同帧占位、已有键的内容变化均会阻止写入。和现有标记完全一致的键会跳过。
+
+```json
+{"operations":[{"op":"markers","items":[{"key":"shot-01","frame":0,"name":"Open"},{"key":"shot-02","frame":180,"endFrame":210,"name":"Hold","comments":"Check the light"}]}]}
+```
+
+先在 `pr_plan` 加入当前 `revision` 并核对 `preview.create` 与 `preview.skipped`。每个原生批次最多 32 项，逐批回读。遇到 `unconfirmed` 或 `detail.retrySafe=false` 时，用 `pr_job`、`pr_verify`、`pr_inspect` 检查已写范围。进度的 `completed` 是宿主返回的步数。只有确认宿主空闲、目标改动缺失后才重新规划。恢复标记要沿用原键。历史记录保留有限的计数和 ID，不记原始请求、标记正文或完整路径。
+
+### 像素和质检
+
+`pr_preview` 默认等比适配 960×540。回执列出源尺寸 `sourceSize`、捕获尺寸 `frameSize`、PNG 尺寸 `imageSize` 和两轴 `scale`。以下两次调用分别预览时间线和工作区文件。坐标从左上角算起，宽高各 1–1024。局部按 RGBA8 输出，保留源像素网格。时间线捕获尺寸与序列不一致时返回 `RESOLUTION`，可改用全分辨率输出文件。源文件预览按自动旋转后的尺寸计坐标。
+
+```json
+{"frame":9270,"crop":{"x":969,"y":339,"width":351,"height":237}}
+```
+
+```json
+{"file":"out/master.mp4","at":154.5,"crop":{"x":969,"y":339,"width":351,"height":237}}
+```
+
+给 `pr_quality` 传文件路径。开启 `--preview` 后加 `evidence` 可取得黑场和静帧候选的首、中、末帧拼图，默认每页 3 段，最多 4 段。按 `nextOffset` 翻页，`rows[].intervalIndex` 对应原候选。单帧最多 8,847,360 像素，窗口最多 100,000 个视频时间戳。取样失败查看警告，勿把缺失证据视为全黑。
+
+```json
+{"file":"out/master.mp4","evidence":{"offset":0,"limit":4,"highlightThreshold":64},"intentRanges":[{"start":0,"end":2,"label":"Opening hold","type":"black"}]}
+```
+
+`maxLuma` 按原始编码坐标的全分辨率 8 位 RGB 和 Rec.709 系数计算，范围 0–255。`highlightBox` 是达到阈值的像素包围框，无高亮时为 null。拼图保留每格最亮像素，便于定位微光。最多 16 段意图区间，以文件绝对秒计，`intentMatches` 标记完整或部分重合。原始黑场、静帧、静音、响度和真峰值仍保留。
+
 <a id="native-project"></a>
 
 ## 从零进程到重新打开
 
-使用 Windows、Premiere 24.5、签名面板 0.5.0 和 `--backend panel --write`。安装面板前正常退出 Premiere。确认 Codex 已按 README 配置公共目录变量。首次调用需要工作区内一个已经存在的父目录。以下步骤中省略的值都来自前一步的回执。
+`pr_open_project` 分别报告是否打开工程与 `timelineReady`。冷启动时，带序列的工程会多次核对同一活动序列。返回 false 时检查 `pr_inspect`，必要时指定 ID 调用 `openSequence`。如果工作区切换导致面板空白且离线，在窗口菜单中关闭并重新打开 Pr Atelier，先检查工程路径和修订再操作。不要重复启动 Pr。
+
+使用 Windows、Premiere 24.5、签名面板 0.5.1 和 `--backend panel --write`。安装面板前正常退出 Premiere。确认 Codex 已按 README 配置公共目录变量。首次调用需要工作区内一个已经存在的父目录。以下步骤中省略的值都来自前一步的回执。
 
 1. 用 `pr_capabilities` 检查连接。用 `pr_new_project({"file":"edit/新工程.prproj","launch":true})` 打开无工程参数的 Premiere，等待面板在线后调用原生新建。目标已存在、打开了其他工程、工程数未知或已有进程但面板离线时会停下。省略 `launch` 要求面板已经在线。
 2. 核对 `created`、`project.file`、`project.id` 和 `summary`。例如用 `pr_run({"operations":[{"op":"bin","name":"回读验证"}]})` 添加一个素材箱，再用 `pr_inspect({"section":"project"})` 取最新修订。
@@ -48,7 +94,7 @@ Codex 客户端按白名单传递环境变量。升级已有配置时，合并 R
 
 ## 批次与导出状态
 
-`pr_capabilities.limits` 报告每批最多 32 步。解析路径等参数后的操作数组上限为 245759 个 UTF-8 字节，CEP 的完整请求上限为 262144 字节。前者按紧凑 JSON 计算，见计划的 `batch.operationCount` 和 `batch.payloadBytes`。超限时看错误的 `detail`。例如 35 条独立标记可以分成 23 和 12 条，先提交第一批再取新修订。含生成 ID 或需要单独提交的操作要按依赖划分。
+`pr_capabilities.limits` 报告每批最多 32 步。解析路径等参数后的操作数组上限为 245759 个 UTF-8 字节，CEP 的完整请求上限为 262144 字节。前者按紧凑 JSON 计算，见计划的 `batch.operationCount` 和 `batch.payloadBytes`。超限时看错误的 `detail`。同一序列的一组镜头标记可用一个 `markers` 操作，服务端按批次回读。含生成 ID 或需要单独提交的操作要按依赖划分。
 
 `pr_export` 返回 `phase:"planned"` 和 `next:"pr_apply"` 时还没有创建文件。复核文件名和范围后，把同一会话的 `planId` 与 `revision` 交给 `pr_apply`。收到 `phase:"done"` 时检查 `files` 中的文件名、字节数和导出指纹。需要再次核实时把 `jobId` 交给 `pr_verify`。
 

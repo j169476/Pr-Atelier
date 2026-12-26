@@ -10,3 +10,5 @@ Use `pr_media` with `{}` or `directory` to browse the workspace. Supply `file` a
 Read `pr_inspect` with `section` set to `items`. Check bin parents and offline state. Plan `import` with `files` and optional `binId`. After `pr_apply`, compare new item IDs with the earlier list, especially when names repeat.
 
 For a bounded excerpt, plan `subclip` with an online media `itemId`, unique name, and source `start` and `end` in seconds. Reinspect for its new ID before sequencing. Verify source bounds and expected audio and video in the resulting timeline.
+
+Read ordered file and media ID pairs from the import receipt. Resolve ambiguous entries before building a `sequence`. A slash may shorten the title. Inspect the newly activated ID, actual name, source count and duration before continuing.

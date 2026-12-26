@@ -28,3 +28,5 @@ Review frame mapping and sync locks before `pr_apply`. Run `pr_verify`, then ins
 - `sequence` orders media. `insert` shifts later clips. `trimEnd` shortens one clip. `removeClip` leaves a gap. Check paired media. `marker`, `seek` and `range` use sequence seconds.
 - Bind `renameClip` and `enableClip` by `clipId`.
 - `assembly` creates a source-only sequence from one continuous A/V pair. Recalculate frames after each step. Original effects, mix and captions stay behind.
+
+Use `markers` alone for keyed frame markers. Preflight conflicts.

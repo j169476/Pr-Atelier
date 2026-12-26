@@ -23,3 +23,5 @@
 - `sequence` 按素材顺序创建序列。`insert` 推移后续片段。`trimEnd` 缩短单个实例，`removeClip` 留下空隙。另行核对配对音视频。`marker`、`seek`、`range` 使用序列秒数。
 - `renameClip`、`enableClip` 按 `clipId` 指向单个片段。
 - `assembly` 从一对连续音视频轨的源素材创建新序列，每步后重新计算帧号。效果、混音和字幕留在原序列。
+
+单独用 `markers` 提交带去重键的帧标记，先预检冲突。

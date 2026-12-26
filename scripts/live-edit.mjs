@@ -41,7 +41,7 @@ try {
   assert.equal(path.relative(workDir, check.state.project?.path || ''), expected, 'Open scripts/demo.mjs --open first')
   assert.equal(check.state.items.length, 7)
   const caps = await ok('pr_capabilities')
-  assert.equal(caps.connection.panelVersion, '0.5.0')
+  assert.equal(caps.connection.panelVersion, '0.5.1')
   const blur = await localized('videoEffect', ['高斯模糊','Gaussian Blur'])
   const dissolve = await localized('videoTransition', ['交叉溶解','Cross Dissolve'])
   const power = await localized('audioTransition', ['恒定功率','Constant Power'])

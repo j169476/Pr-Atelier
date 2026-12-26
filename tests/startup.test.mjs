@@ -125,6 +125,34 @@ test('a second hard link blocks opening even an otherwise valid workspace file',
   assert.deepEqual(launches, [])
 })
 
+test('cold opening with sequences survives a transient empty timeline and CEP reload without relaunching', async t=>{
+  const {session,snapshot,target,launches}=fixture(t)
+  let reads=0
+  const call=session(async()=>{
+    reads++
+    if(reads===1 || reads===3)throw fault('OFFLINE','panel reloading')
+    const r=snapshot(target)
+    r.state.sequences=[{id:'active',name:'Intro'}]
+    if(reads>3)r.state.active={...r.state.sequences[0],tracks:[],markers:[]}
+    return r
+  },{startupTimeout:5500})
+  const opened=await call('pr_open_project',open)
+  assert.equal(opened.timelineReady,true)
+  assert.equal(opened.summary.sequence,'Intro')
+  assert.deepEqual(launches,[target])
+  assert.ok(reads>=5)
+})
+
+test('a connected project with a closed timeline is reported separately from an active timeline', async t=>{
+  const {session,snapshot,target,launches}=fixture(t)
+  const r=snapshot(target)
+  r.state.sequences=[{id:'seq',name:'Intro'}]
+  const opened=await session(async()=>r)('pr_open_project',open)
+  assert.equal(opened.timelineReady,false)
+  assert.match(opened.notice,/openSequence/)
+  assert.equal(launches.length,0)
+})
+
 test('pairing errors and busy panels are distinct from offline and cannot start Premiere', async t => {
   const { ws, session, launches } = fixture(t)
   const pairing = path.join(ws.root, 'session.json')

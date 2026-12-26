@@ -58,8 +58,14 @@ export function jobJournal(ws) {
       const result = r && { jobId:plan.id, completed:r.completed, revision:r.revision, exited:r.exited, files:r.files,
         effectRevision:r.effectRevision, effectClipId:r.effectClipId, before:r.before, after:r.after,
         checkpoint:r.checkpoint, changes:r.changes }
-      store(plan.id,'finish',{ before:plan.revision, startup:plan.startup, phase:plan.phase, result,progress:plan.progress,
-        error:plan.error && {code:plan.error.code, completed:plan.error.completed} })
+      const error=plan.error && {code:plan.error.code, completed:plan.error.completed}
+      if (plan.phase==='unconfirmed' && error) {
+        const {operation,stage,step,hostCompleted,observedRevision,addedCount,addedIds,activeId,clips,frames,
+          matched,requested,missingIndexes}=plan.error.detail || {}
+        error.detail={retrySafe:false,operation,stage,step,hostCompleted,observedRevision,addedCount,addedIds,activeId,clips,frames,
+          matched,requested,missingIndexes}
+      }
+      store(plan.id,'finish',{ before:plan.revision, startup:plan.startup, phase:plan.phase, result,progress:plan.progress,error })
     },
     list({offset=0,limit=20}={}) {
       if (!fs.existsSync(dir)) return {total:0,jobs:[]}
@@ -84,7 +90,7 @@ export function jobJournal(ws) {
       const end = read(id,'finish')
       if (end) ensure(end.before === start.before && end.startup === start.startup &&
         ((end.phase === 'done' && end.result?.jobId === id && hash.test(end.result?.revision)) ||
-         (end.phase === 'failed' && !end.result)), 'JOURNAL','Inconsistent job outcome. Inspect the project.')
+         (['failed','unconfirmed'].includes(end.phase) && !end.result)), 'JOURNAL','Inconsistent job outcome. Inspect the project.')
       let progress=end?.progress
       if (!end) {
         const file=location(id,'steps')

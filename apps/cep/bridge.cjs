@@ -28,7 +28,7 @@ async function dispatch(host, req) {
       return error('JSX_FAILURE', 'Premiere did not return JSON. Reopen the panel and check for modal dialogs.')
     }
   }
-  if (req.action === 'ping') return { version: 1, panelVersion: '0.5.0' }
+  if (req.action === 'ping') return { version: 1, panelVersion: '0.5.1' }
   if (req.action === 'catalog') return send(req)
   if (!['inspect', 'execute', 'frame', 'effects','mediaPath','lifecycle'].includes(req.action)) return error('BAD_ACTION', 'Unknown action')
   // Playback changes the structural revision on every frame. The fixed

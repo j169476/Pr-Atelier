@@ -6,7 +6,7 @@ import path from 'node:path'
 import { ensure, failure, fault } from './errors.mjs'
 import { executable, premiere } from './installation.mjs'
 import { fingerprint } from './workspace.mjs'
-import { summary } from './plan.mjs'
+import { ownSequence, summary } from './plan.mjs'
 
 export async function launchPremiere(target) {
   ensure(path.isAbsolute(executable), 'INSTALLATION', 'Set PR_HOME to the absolute Premiere installation directory.')
@@ -36,7 +36,10 @@ export async function openProject({ host, ws, launchProject = launchPremiere, st
       started ? 'UNCONFIRMED' : 'PROJECT_OPEN', 'Another project is active. Check pr_inspect before editing.')
     unchanged()
     return { launched: started, revision, project: { name: project.name, id: project.id, file: ws.relative(project.path) },
-      summary: summary(state) }
+      summary: summary(state), timelineReady:ownSequence(state),
+      ...(state.sequences.length && !ownSequence(state) ? {
+        notice:'The project is open but no timeline is active. Inspect the project and use openSequence by ID if needed.'
+      } : {}) }
   }
   signal?.throwIfAborted()
   let current
@@ -66,7 +69,7 @@ export async function openProject({ host, ws, launchProject = launchPremiere, st
     await launchProject(target)
     const timeout = AbortSignal.timeout(startupTimeout)
     waiting = signal ? AbortSignal.any([signal, timeout]) : timeout
-    let stage = 'panel offline'
+    let stage = 'panel offline', pending, since
     for (;;) {
       let snapshot
       try {
@@ -78,13 +81,26 @@ export async function openProject({ host, ws, launchProject = launchPremiere, st
       }
       if (snapshot?.state.project) {
         waiting.throwIfAborted()
-        result = { jobId: job.id, ...verify(snapshot, true) }
+        const checked=verify(snapshot, true)
+        // A workspace switch can unload CEP immediately after the project appears.
+        // Wait for a second matching observation before reporting a usable timeline.
+        if (checked.summary.sequences) {
+          const key=JSON.stringify([checked.project.id,checked.timelineReady && snapshot.state.active.id])
+          if (pending!==key) { pending=key; since=performance.now() }
+          if (performance.now()-since < (checked.timelineReady ? 400 : 4000)) {
+            progress('checking timeline')
+            await delay(500,undefined,{signal:waiting})
+            continue
+          }
+        }
+        result = { jobId: job.id, ...checked }
         progress('confirmed')
         if (job.traceLost) result.warning = 'Some startup progress could not be recorded.'
         job.phase = 'done'
         job.result = { jobId: job.id, revision: result.revision, completed: 1, after: result.summary }
         return result
       }
+      pending=undefined
       if (snapshot) stage = 'no active project'
       progress(stage)
       await delay(500, undefined, { signal: waiting })

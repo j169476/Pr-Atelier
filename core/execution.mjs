@@ -42,14 +42,14 @@ export function readiness(options,connection,state) {
   const {ws,write,preview}=options
   const workspace=!!(ws && state?.project && ws.contains(state.project.path))
   const active=!!state && ownSequence(state)
-  const supported=/^24\.5\./.test(state?.version) && ['0.3.0','0.4.0','0.5.0'].includes(connection.panelVersion)
+  const supported=/^24\.5\./.test(state?.version) && ['0.3.0','0.4.0','0.5.0','0.5.1'].includes(connection.panelVersion)
   return {
-    projectCount:state?.projectCount, nativeLifecycle:!!write && connection.panelVersion === '0.5.0',
+    projectCount:state?.projectCount, nativeLifecycle:!!write && ['0.5.0','0.5.1'].includes(connection.panelVersion),
     host:state?.version,project:state?.project?.name,sequence:active?state.active.name:null,
     projectFile:workspace ? ws.relative(state.project.path) : undefined,
     inWorkspace:workspace,control:!!write && !!state?.project,preview:!!preview && active && !!ws,
-    snapshot:!!write && workspace && active,restore:!!write && !!ws && connection.online && ['0.3.0','0.4.0','0.5.0'].includes(connection.panelVersion),
-    playback:!!write && active && ['0.4.0','0.5.0'].includes(connection.panelVersion),
+    snapshot:!!write && workspace && active,restore:!!write && !!ws && connection.online && ['0.3.0','0.4.0','0.5.0','0.5.1'].includes(connection.panelVersion),
+    playback:!!write && active && ['0.4.0','0.5.0','0.5.1'].includes(connection.panelVersion),
     savedEdits:!!write && workspace && active && supported,
     h264Preset:fs.existsSync(preset)
   }

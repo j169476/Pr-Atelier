@@ -374,6 +374,21 @@ var prAtelier = (function () {
         for (i = 0; i < pending.length; i++) pending[i].clip.setSelected(pending[i].value ? 1 : 0, i === pending.length - 1 ? 1 : 0);
     }
 
+    function importItems(p, op) {
+        var bin = op.binId ? find(op.binId) : p.rootItem;
+        var seen = {}, rows = [], i, item, path;
+        for (i = 0; i < bin.children.numItems; i++) seen['id' + bin.children[i].nodeId] = true;
+        check(p.importFiles(op.paths, true, bin, false), 'Import failed');
+        for (i = 0; i < bin.children.numItems; i++) {
+            item = bin.children[i];
+            if (seen['id' + item.nodeId] || item.type === ProjectItemType.BIN) continue;
+            path = '';
+            try { path = String(item.getMediaPath() || ''); } catch (ignore) {}
+            rows.push({id: String(item.nodeId), path: path});
+        }
+        return rows;
+    }
+
     function apply(op) {
         var p = app.project, s = p && p.activeSequence, i, it, v, c, track, list = [];
         if (op.output) notExists(op.output);
@@ -413,8 +428,7 @@ var prAtelier = (function () {
             check((op.binId ? find(op.binId) : p.rootItem).createBin(op.name), 'Cannot create bin');
             break;
         case 'import':
-            check(p.importFiles(op.paths, true, op.binId ? find(op.binId) : p.rootItem, false), 'Import failed');
-            break;
+            return importItems(p, op);
         case 'subclip':
             it = find(op.itemId);
             check(it.createSubClip(op.name, time(op.start).ticks, time(op.end).ticks, 1, 1, 1), 'Subclip creation failed');
@@ -425,6 +439,15 @@ var prAtelier = (function () {
             check(v, 'Sequence creation failed');
             if (!p.activeSequence || p.activeSequence.sequenceID !== v.sequenceID) p.openSequence(v.sequenceID);
             break;
+        case 'renameSequence':
+            for (i = 0; i < p.sequences.numSequences; i++) {
+                v = p.sequences[i];
+                if (String(v.sequenceID) === op.sequenceId) {
+                    v.name = op.name;
+                    return;
+                }
+            }
+            throw new Error('Missing sequence');
         case 'openSequence':
             p.openSequence(op.sequenceId);
             check(p.activeSequence && String(p.activeSequence.sequenceID) === op.sequenceId, 'Cannot activate sequence');
@@ -516,7 +539,7 @@ var prAtelier = (function () {
     }
 
     return function (req) {
-        var done = 0, raw, result, streams, receipt;
+        var done = 0, raw, result, streams, receipt, imports;
         try {
             if (req.action === 'catalog') return json(catalog(req.kind));
             if (req.action === 'transport') return json(transport(req.command));
@@ -546,8 +569,16 @@ var prAtelier = (function () {
             if (req.effectClipId && json(effects(app.project.activeSequence, req.effectClipId, 0)) !== pendingEffects) {
                 return json({error: {code: 'STALE', message: 'Effects changed during dispatch'}});
             }
-            for (; done < req.operations.length; done++) receipt = apply(req.operations[done]);
+            for (; done < req.operations.length; done++) {
+                receipt = apply(req.operations[done]);
+                if (req.operations[done].op === 'import') {
+                    if (!imports) imports = {};
+                    imports[String(done)] = receipt;
+                    receipt = null;
+                }
+            }
             result = {completed: done, state: snapshot()};
+            if (imports) result.imports = imports;
             if (receipt) result.receipt = receipt;
             if (req.effectClipId) result.effects = effects(app.project.activeSequence, req.effectClipId, 0);
             return json(result);

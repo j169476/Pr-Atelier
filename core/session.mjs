@@ -8,6 +8,7 @@ import { mediaInfo, preview } from './media.mjs'
 import { guardEdits, locate } from './effects.mjs'
 import { readSrt, writeSrt } from './captions.mjs'
 import { checkCaptions } from './caption-check.mjs'
+import { applyMarkers } from './markers.mjs'
 import { speechStatus, transcribe } from './speech.mjs'
 import { savedProject, matchesSaved } from './saved-project.mjs'
 import { compoundPlan, applySequence } from './sequences.mjs'
@@ -175,6 +176,7 @@ export function createSession(options) {
       if (record && !applied && ['failed','unconfirmed'].includes(record.phase)) {
         const current=await read()
         return {matches:false,phase:record.phase,progress:record.progress,revision:current.revision,
+          ...(record.phase==='unconfirmed' && {retrySafe:false,write:record.error?.detail}),
           sameAsBefore:current.revision===record.before,summary:summary(current.state),
           notice:'No confirmed outcome. Compare the timeline and output files before resuming.'}
       }
@@ -245,6 +247,8 @@ export function createSession(options) {
             analysis:plan.finishing?.analysis,
             effectRevision:result.effectRevision,effectClipId:plan.guard.effectClipId,
             before:summary(state),after:summary(result.state),changes:changes(state,result.state,plan.ops,edits),...extra}
+          const warnings=edits.map(e=>e.warning).filter(Boolean)
+          if (warnings.length) plan.result.warnings=warnings
           if(plan.traceLost) plan.result.warning='Step logging was interrupted. Check the final receipt.'
           plan.phase = 'done'
           mark('done',{revision:result.revision})
@@ -266,6 +270,10 @@ export function createSession(options) {
         if (['speechCut','karaoke','assembly'].includes(resolved[0].op)) {
           const { result,files,edits } = await applySequence({...options,host:dispatch},state,revision,resolved[0],signal)
           return finish(result,files,edits)
+        }
+        if (resolved[0].op === 'markers') {
+          const { result, edit } = await applyMarkers(dispatch, state, revision, resolved[0], maxOperations, signal)
+          return finish(result, [], [edit])
         }
         if (resolved[0].op === 'captions') writeSrt(plan.ops[0], resolved[0])
         let saved
@@ -293,8 +301,17 @@ export function createSession(options) {
         }
         return finish(result,files,edits)
       } catch (err) {
-        plan.phase = 'failed'
-        if (signal?.aborted && plan.progress?.stage!=='dispatched') {
+        const {stage,operation,completed,revision,step}=plan.progress || {}
+        const unknown=err.detail?.retrySafe===false ||
+          step>1 ||
+          (stage==='returned' && (completed>0 || err.code==='UNCONFIRMED')) ||
+          (stage==='dispatched' && (err.completed>0 || ['UNCONFIRMED','PREMIERE','JSX_FAILURE','BRIDGE'].includes(err.code)))
+        plan.phase = unknown ? 'unconfirmed' : 'failed'
+        if (unknown) {
+          err.detail={...err.detail,retrySafe:false,operation,stage,step,hostCompleted:completed??err.completed,
+            ...(stage==='returned' && {observedRevision:revision}),
+            recovery:'Inspect pr_job and the current project. Only re-plan missing changes after confirming the host is idle.'}
+        } else if (signal?.aborted && stage!=='dispatched') {
           err=Object.assign(new Error('Cancelled before the next host call. Check completed steps.'),{code:'CANCELLED'})
         }
         err.jobId=plan.id
@@ -342,10 +359,15 @@ export function createSession(options) {
     const { state, revision } = await read()
     ensure(revision === args.revision, 'STALE', 'Project changed. Inspect and re-plan.')
     const { stamps, resolved, payloadBytes } = prepare(state, ops, ws)
+    if (backend==='panel' && ops[0].op==='renameSequence') {
+      const ping=await host({action:'ping'},signal)
+      ensure(ping.panelVersion==='0.5.1','PANEL','Install panel 0.5.1 and reopen Premiere before renaming sequences.')
+    }
     const finishing=await finishingPlan(host,state,revision,ops[0],signal,ws)
     const expanded=finishing?.native
     if (expanded) validate('pr_plan',{revision,operations:expanded})
     let preview = finishing ? {native:expanded,settings:finishing.settings,analysis:finishing.analysis} : compoundPlan(ws,state,ops[0])
+    if (resolved[0].op === 'markers') preview = resolved[0].preview
     if (['snapshot','restoreCheckpoint'].includes(ops[0].op)) {
       preview=versions.prepare(state,ops[0]).preview
       ops=[{...ops[0],savedRevision:preview.savedRevision}]
@@ -366,6 +388,8 @@ export function createSession(options) {
       transport:['play','pause'].includes(ops[0].op)?resolved[0]:undefined,
       requested:ops.map(o=>o.op), finishing, guard, stamps, expires })
     const warnings = ['Inspect the target and operation order. A host error can leave partial edits.']
+    if (['sequence','speechCut','assembly'].includes(ops[0].op) && /[\\/]/.test(ops[0].name))
+      warnings.push('Premiere may interpret / or \\ as a path separator and shorten the sequence name. Check edits[].actualName and use renameSequence by ID if needed.')
     if (ops[0].op==='snapshot') warnings.push('Copies the last saved project only. Media stays linked.')
     if (ops.some(o => o.clearAnimation)) warnings.push('Existing animation will be discarded for the specified parameter.')
     if (ops[0].op === 'captions') warnings.push('A new native subtitle track will be added. The SRT file may remain if import fails.')
@@ -386,6 +410,10 @@ export function createSession(options) {
           validate(name, args)
           const result = await preview(ws, host, args, signal)
           return { ...result, data: { status: 'ok', ...result.data } }
+        }
+        if (name === 'pr_quality') {
+          const { image, ...data } = await call(name, args, signal, notify)
+          return { data: { status: 'ok', ...data }, ...(image && { image }) }
         }
         return { data: { status: 'ok', ...await call(name, args, signal, notify) } }
       } catch (err) {

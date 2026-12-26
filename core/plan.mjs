@@ -4,6 +4,8 @@ import { fingerprint, validateOutput } from './workspace.mjs'
 import { preset } from './installation.mjs'
 import { resolveNative, confirmEdit } from './effects.mjs'
 import { prepareCaptions } from './captions.mjs'
+import { createdSequence, renamedSequence, importedItems } from './project-edits.mjs'
+import { prepareMarkers } from './markers.mjs'
 
 export const maxPayloadBytes = 245759
 
@@ -16,6 +18,11 @@ const native = new Set(['seek','openSequence','marker','range','mute','enableCli
   'addEffect','setParam','keyframes','audioLevel','lumetri','transition','bin','sequence','insert','subclip',
   'play','pause','step','select','normalizeAudio','autoDuck','matchColor'])
 for(const op of ['play','pause','step','select','autoDuck','normalizeAudio','matchColor','applyLut']) solo.add(op)
+solo.add('markers')
+native.add('markers')
+solo.add('renameSequence')
+native.add('renameSequence')
+projectOps.add('renameSequence')
 export const inMemory = op=>native.has(op)
 const timelineClips = state => state.active?.tracks.flatMap(t => t.clips) ?? []
 // Premiere can report the last open timeline of a different project.
@@ -48,6 +55,11 @@ export function prepare(state, operations, ws) {
       ensure(ids.every(i => validItem(i, 'media')), 'ITEM', 'Use online media IDs from pr_inspect.')
     }
     if (key === 'openSequence') ensure(sequences.some(s => s.id === op.sequenceId), 'SEQUENCE', 'Missing sequence.')
+    if (key === 'renameSequence') {
+      ensure(sequences.filter(s=>s.id===op.sequenceId).length===1,'SEQUENCE','Expected a single sequence with the supplied ID.')
+      ensure(op.name.trim() && !/[\\/]/.test(op.name),'NAME','Use a nonempty sequence name without path separators.')
+      ensure(!sequences.some(s=>s.id!==op.sequenceId && s.name===op.name),'EXISTS','That sequence name is in use.')
+    }
     if (!projectOps.has(key)) ensure(ownSequence(state), 'NO_SEQUENCE', 'Activate a sequence in this project first.')
     if (key==='play' || key==='pause') return {...op,projectPath:project.path,sequenceId:active.id}
     if (key==='step') {
@@ -64,6 +76,7 @@ export function prepare(state, operations, ws) {
       return {...op,clipIds}
     }
     if (key === 'captions') return prepareCaptions(op, active, ws, stamps)
+    if (key === 'markers') return prepareMarkers(op, active)
     if (key === 'addEffect' || key === 'transition') return resolveNative(active, op)
     if (op.clipId) {
       const matches = clips.filter(c => c.id === op.clipId)
@@ -119,7 +132,7 @@ export function confirm(before, result, operations, ws) {
   const after = result.state
   ensure(result.completed === operations.length && after, 'UNCONFIRMED', 'Partial batch. Inspect the project.')
   const files = [], edits = []
-  for (const op of operations) {
+  for (const [index,op] of operations.entries()) {
     if (op.op==='play' || op.op==='pause') {
       ensure(result.receipt?.op===op.op && result.receipt.sequenceId===op.sequenceId &&
         after.active?.id===op.sequenceId,'UNCONFIRMED','Check playback and the active sequence.')
@@ -158,8 +171,9 @@ export function confirm(before, result, operations, ws) {
         ensure(after.project && !path.relative(op.output, after.project.path), 'UNCONFIRMED', 'Working project did not switch.')
       }
     }
-    if (op.op === 'sequence') ensure(after.active?.name === op.name && after.sequences.length > before.sequences.length,
-      'UNCONFIRMED', 'Sequence was not created or activated.')
+    if (op.op === 'sequence') edits.push(createdSequence(before,after,op))
+    if (op.op === 'renameSequence') edits.push(renamedSequence(before,after,op))
+    if (op.op === 'import') edits.push(importedItems(before,result,op,index))
     if (op.op === 'subclip') ensure(after.items.some(i => i.name === op.name && !before.items.some(b => b.id === i.id)),
       'UNCONFIRMED', 'Subclip missing after write.')
     if (op.op === 'save' && ws) validateOutput(after.project.path)
@@ -167,6 +181,5 @@ export function confirm(before, result, operations, ws) {
     if (op.op === 'marker') ensure(after.active.markers.some(m => m.name === op.name && Math.abs(m.at - op.at) < 0.05),
       'UNCONFIRMED', 'Marker missing after write.')
   }
-  if (operations.some(o => o.op === 'import')) ensure(after.items.length > before.items.length, 'UNCONFIRMED', 'No imported items found.')
   return { files, edits }
 }

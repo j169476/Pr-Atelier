@@ -29,7 +29,7 @@ try {
   const caps = await ok('pr_capabilities')
   console.log('Offline speech:', caps.speech.installed ? caps.speech.engine : 'Optional. Run npm.cmd run setup:speech',
     '· Pr WAV preset:', caps.speech.sequencePreset)
-  check('CEP pairing', caps.connection.online && caps.connection.panelVersion === '0.5.0', caps.connection.reason || caps.connection.panelVersion || 'Reopen Pr Atelier.')
+  check('CEP pairing', caps.connection.online && caps.connection.panelVersion === '0.5.1', caps.connection.reason || caps.connection.panelVersion || 'Reopen Pr Atelier.')
   if (caps.connection.online) {
     const r = await ok('pr_inspect', { section: 'project' })
     check('ExtendScript', !!r.version, 'Pr ' + r.version + ' · ' + r.summary.sequences + ' sequences · ' + r.summary.items + ' project items')

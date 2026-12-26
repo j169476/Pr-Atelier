@@ -4,7 +4,7 @@ import path from 'node:path'
 import { home } from '../core/installation.mjs'
 
 export async function connect(args) {
-  const client = new Client({ name: 'pr-atelier-test', version: '0.8.3' })
+  const client = new Client({ name: 'pr-atelier-test', version: '0.8.4' })
   const transport = new StdioClientTransport({
     command: process.execPath, args: [path.join(home, 'apps/mcp/main.mjs'), ...args],
     env: Object.fromEntries(Object.entries(process.env).filter(([k]) =>

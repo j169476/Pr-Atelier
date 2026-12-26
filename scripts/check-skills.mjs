@@ -66,7 +66,7 @@ async function discovered(live) {
           }
         } catch (err) { reject(err) }
       })
-      send(1,'initialize',{clientInfo:{name:'pr_atelier_check',version:'0.8.3'},capabilities:{experimentalApi:true}})
+      send(1,'initialize',{clientInfo:{name:'pr_atelier_check',version:'0.8.4'},capabilities:{experimentalApi:true}})
     })
   } finally {
     clearTimeout(timer)

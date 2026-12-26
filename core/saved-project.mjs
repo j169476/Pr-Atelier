@@ -308,7 +308,7 @@ export async function savedProject({ ws, host }, state, revision, op, signal) {
 
   async function prepareCopy(revised,edits) {
     const ping = await host({ action: 'ping' }, signal)
-    ensure(['0.3.0','0.4.0','0.5.0'].includes(ping.panelVersion), 'PANEL', 'Update and reopen the Pr Atelier panel before editing saved copies.')
+    ensure(['0.3.0','0.4.0','0.5.0','0.5.1'].includes(ping.panelVersion), 'PANEL', 'Update and reopen the Pr Atelier panel before editing saved copies.')
     return {
       commit() {
         ensure(ws.output(op.file, 'prproj') === output && matchesSaved(ws, state, savedRevision), 'STALE', 'Source changed.')

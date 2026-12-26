@@ -35,7 +35,7 @@ export function projectLifecycle(options, journal) {
 
   async function inspect(signal) {
     const ping = await host({ action:'ping' }, signal)
-    ensure(ping.panelVersion === '0.5.0', 'PANEL', 'Install the signed Pr Atelier 0.5.0 panel and restart Premiere.')
+    ensure(['0.5.0','0.5.1'].includes(ping.panelVersion), 'PANEL', 'Install the signed Pr Atelier 0.5.1 panel and restart Premiere.')
     return host({ action:'inspect' }, signal)
   }
 

@@ -8,9 +8,11 @@
 
 `Codex → Local MCP server → Pr Atelier panel → Premiere Pro`
 
-**v0.8.3** · Windows · Premiere Pro 2024 (24.5) · [Test results and limitations](docs/ACCEPTANCE.md#v083)
+**v0.8.4** · Windows · Premiere Pro 2024 (24.5) · [Test results and limitations](docs/ACCEPTANCE.md#v084)
 
-**Upgrade the panel with 0.8.3.** Quit Premiere normally, update the source, run `npm.cmd run setup` and reconnect the MCP server. CEP 0.5.0 loads at application initialization so you can create a project from the welcome screen. The three new tools require this panel.
+**Upgrade to 0.8.4 with CEP 0.5.1.** Quit Premiere normally, update the source, run `npm.cmd run setup` and reconnect MCP. The panel adds path-based import receipts and sequence renaming by ID. Native project creation, save and quit remain available.
+
+If Premiere shortens a title containing slashes, inspect `sequenceId` and `actualName` and rename the sequence in place. Use `markers` to batch frame markers, `pr_preview` with a pixel crop to check fine edges, and `pr_quality` with evidence to review near-black shots. [Workflow and examples](docs/WORKFLOW.md#shot-review).
 
 ## Connect Codex to Premiere
 

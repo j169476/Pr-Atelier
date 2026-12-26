@@ -86,6 +86,7 @@ export async function applySequence(options, state, revision, op, signal) {
   const preview = compoundPlan(ws,state,op)
   const edits = [], files = []
   let result = { state, revision }
+  let created
   const step = async actions => {
     const before = result.state
     const { resolved } = prepare(before,actions,ws)
@@ -93,6 +94,7 @@ export async function applySequence(options, state, revision, op, signal) {
     if (resolved[0].op === 'captions') writeSrt(actions[0],resolved[0])
     result = await host({ action:'execute', revision:result.revision, operations:resolved },signal)
     const evidence = confirm(before,result,resolved,ws)
+    if (actions[0].op==='sequence') created=evidence.edits[0]
     files.push(...evidence.files)
     return result.state
   }
@@ -120,7 +122,7 @@ export async function applySequence(options, state, revision, op, signal) {
       ensure(after.project?.path === state.project.path && frame === preview.frameSeconds &&
         Math.round(after.active.end/frame) === preview.totalFrames &&
         !state.sequences.some(s => s.id === after.active.id) && after.sequences.some(s => s.id === state.active.id) &&
-        after.sequences.some(s => s.id === after.active.id && s.name === op.name) &&
+        after.sequences.some(s => s.id === after.active.id && s.name === after.active.name) &&
         tracks.every(t => t.clips.length === parts.length && t.clips.every((c,i) =>
           Math.round(c.start/frame) === parts[i].startFrame && Math.round(c.end/frame) === parts[i].endFrame)),
         'UNCONFIRMED','Assembly frame rate, source sequence or edit boundaries differ from the plan.')
@@ -130,11 +132,11 @@ export async function applySequence(options, state, revision, op, signal) {
         c.itemId === ids[i] && close(c.start,i ? t.clips[i-1].end : 0,frame*0.51) &&
         close(c.end-c.start,parts[i].end-parts[i].start,frame*0.51))) &&
       close(after.active.end,duration,frame*0.51), 'UNCONFIRMED', 'New rough cut differs from the plan. Inspect A/V sync and edit points.')
-    edits.push({ op:op.op, source:state.active.id, sequenceId:after.active.id, ...preview, duration:after.active.end })
+    edits.push({ ...created, op:op.op, source:state.active.id, sequenceId:after.active.id, ...preview, duration:after.active.end })
   } else {
     const { staging,srt } = preview
     const entries = karaoke(op,frameTime(state.active))
-    ensure(['0.3.0','0.4.0','0.5.0'].includes((await host({action:'ping'},signal)).panelVersion),'PANEL','Reopen the Pr Atelier panel.')
+    ensure(['0.3.0','0.4.0','0.5.0','0.5.1'].includes((await host({action:'ping'},signal)).panelVersion),'PANEL','Reopen the Pr Atelier panel.')
     await step([{op:'copy',file:staging}])
     ensure(result.state.active?.id === state.active.id, 'STALE', 'Active sequence changed during Save As.')
     const readTrack = track => savedProject(options,result.state,result.revision,{track},signal)

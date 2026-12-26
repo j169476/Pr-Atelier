@@ -81,7 +81,7 @@ export function route(request, env) {
   if (task === 'transitions') requiredTools.add('pr_catalog')
   if (checks.has('restore')) {
     need(runtime.online,'panel-disconnected')
-    need(['0.3.0','0.4.0','0.5.0'].includes(runtime.panel),'requires-panel-0.3.0')
+    need(['0.3.0','0.4.0','0.5.0','0.5.1'].includes(runtime.panel),'requires-panel-0.3.0')
     need(runtime.write,'write-disabled')
   } else if (editing || task === 'export') {
     need(runtime.write,'write-disabled')
@@ -112,19 +112,19 @@ export function route(request, env) {
     if (seq?.hasTransitions) need(false,'timeline-transitions')
     if (seq?.hasRateChanges) need(false,'timeline-speed')
   }
-  if (checks.has('panel04')) need(['0.4.0','0.5.0'].includes(runtime.panel),'requires-panel-0.4.0')
+  if (checks.has('panel04')) need(['0.4.0','0.5.0','0.5.1'].includes(runtime.panel),'requires-panel-0.4.0')
   if (checks.has('native24') || checks.has('panel04')) {
     need(/^24\.5\./.test(runtime.host),'requires-pr-24.5')
     if (checks.has('native24')) preflight.push('Select one matching clip or supply clipId. Use pr_effects for component details.')
   }
   if (checks.has('saved')) {
     need(/^24\.5\./.test(runtime.host),'requires-pr-24.5')
-    need(['0.3.0','0.4.0','0.5.0'].includes(runtime.panel),'requires-panel-0.3.0')
+    need(['0.3.0','0.4.0','0.5.0','0.5.1'].includes(runtime.panel),'requires-panel-0.3.0')
     preflight.push('Use a backed-up working copy. Check saved layout and target IDs with pr_plan before writing.')
   }
   if (checks.has('qe')) preflight.push('Confirm an exact localized name via pr_catalog and inspect available handles.')
   if (p) {
-    need(runtime.host?.startsWith(p.host + '.') && (runtime.panel === p.panel || (p.panel==='0.3.0' && ['0.4.0','0.5.0'].includes(runtime.panel))),'preset-host')
+    need(runtime.host?.startsWith(p.host + '.') && (runtime.panel === p.panel || (p.panel==='0.3.0' && ['0.4.0','0.5.0','0.5.1'].includes(runtime.panel))),'preset-host')
     need(seq && Math.abs(seq.fps - p.fps) < 0.001,'preset-frame-rate')
     if (p.width) need(seq?.width === p.width && seq?.height === p.height,'preset-frame-size')
   }
