@@ -8,7 +8,7 @@
 
 `Codex → Local MCP server → Pr Atelier panel → Premiere Pro`
 
-**v0.8.1** · Windows · Premiere Pro 2024 (24.5) · [Test results and limitations](docs/ACCEPTANCE.md#v081)
+**v0.8.2** · Windows · Premiere Pro 2024 (24.5) · [Test results and limitations](docs/ACCEPTANCE.md#v082)
 
 Upgrading from 0.8.0? Update the repository and restart the MCP server. Keep your existing 0.4.0 panel.
 
@@ -27,6 +27,8 @@ The installer downloads Adobe's signing tool on first use, then signs and instal
 
 ### 2. Configure Codex
 
+When upgrading, keep your paths and merge the `env_vars` line below. In our Windows test, Premiere opened the project but CEP stayed offline when these three common folder variables were missing.
+
 Merge the following entry into `.codex/config.toml` in the trusted project you open in Codex. Replace the script path in `args` with its location on your computer. Set `PR_HOME` to the folder containing `Adobe Premiere Pro.exe`.
 
 ```toml
@@ -34,6 +36,7 @@ Merge the following entry into `.codex/config.toml` in the trusted project you o
 command = "node"
 args = ["D:/Tools/Pr-Atelier/apps/mcp/main.mjs", "--backend", "panel", "--write", "--preview"]
 env = { PR_HOME = "C:/Program Files/Adobe/Adobe Premiere Pro 2024" }
+env_vars = ["CommonProgramFiles", "CommonProgramFiles(x86)", "CommonProgramW6432"]
 tool_timeout_sec = 630
 ```
 
@@ -71,7 +74,7 @@ You'll see the marker on the timeline in Premiere. The configuration above inclu
 
 ## Working with your project
 
-- **Open a project** with `pr_open_project({"file":"edit/intro.prproj","launch":true})` and `--write`. Omit `launch` to check the active path only. If a different project is detected, it stays active. Enable the panel first during installation. A timeout leaves the launch unconfirmed. Inspect Premiere before retrying.
+- **Open a project** with `pr_open_project({"file":"edit/intro.prproj","launch":true})` and `--write`. Omit `launch` to check the active path only. If a different project is detected, it stays active. Enable the panel first during installation. Cold starts allow up to 120 seconds for panel readiness. Check `pr_job` for the current stage and elapsed time. After a timeout, inspect Premiere before retrying.
 - **Check individual frames** with `pr_preview({"frame":752})`. Sequence frames start at zero. For media files, use seconds. Request `pr_inspect({"section":"captions"})` for counts and time ranges from the saved Premiere 24.5 sequence.
 - **Check limits and exports** with `pr_capabilities.limits` and the returned `phase`. A `planned` export still needs `pr_apply`. A successful commit returns `done` and the output files.
 - **Direct edits** change the active timeline. Ask Codex to save the project when you're ready. File operations use `runtime/work/` under the repository by default. To use an existing folder, append `"--root", "D:/Video/MyProject"` to `args`.

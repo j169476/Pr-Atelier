@@ -148,7 +148,7 @@ export function contracts({ write, preview, backend }) {
   if (preview && real) tools.push(tool('pr_preview', 'Get a timeline PNG by zero-based frame or at (seconds). Optional revision checks the sequence. For source media use file and at.',
     obj({ file, at, frame:frameNumber, revision }, [])))
   if (write) {
-    if (real) tools.push(tool('pr_open_project', 'Verify an existing workspace .prproj. Set launch=true to start Premiere once if offline or empty. Never switches away from a detected active project. Check pr_inspect after a timeout.',
+    if (real) tools.push(tool('pr_open_project', 'Verify an existing workspace .prproj. Set launch=true to start Premiere once if offline or empty. Never switches away from a detected active project. Allow 120s for panel readiness. After a timeout check pr_job and pr_inspect before retrying.',
       obj({ file, launch:bool }, ['file']), false))
     tools.push(
       tool('pr_run', 'Run operations immediately, auto-reading missing revisions. For audio, Lumetri, color match, LUT or addEffect, omit clipId to use one selected clip of that kind. Example {"operations":[{"op":"step","frames":1}]}. See pr_help for fields or pr_plan for review.',

@@ -21,7 +21,7 @@ async function launchPremiere(target) {
 
 // An offline CEP panel cannot accept a command. Send the project to the
 // configured application once, then use only read requests to verify it.
-export async function openProject({ host, ws, launchProject = launchPremiere, startupTimeout = 45000 },
+export async function openProject({ host, ws, launchProject = launchPremiere, startupTimeout = 120000 },
   journal, { file, launch }, signal, notify) {
   const target = ws.project(file)
   const stamp = fingerprint(target)
@@ -50,12 +50,21 @@ export async function openProject({ host, ws, launchProject = launchPremiere, st
   unchanged()
   const job = { id: randomUUID(), revision: current?.revision ?? null, requested: ['openProject'], startup: true }
   journal.start(job)
-  let result
+  const started = performance.now()
+  let result, waiting, updates = 0
+  function progress(stage) {
+    const elapsedMs = Math.round(performance.now() - started)
+    if (job.progress?.stage === stage && elapsedMs - job.progress.elapsedMs < 10000) return
+    job.progress = { stage, elapsedMs }
+    // A transient tracing failure must never cause a second launch.
+    try { journal.step(job.id, job.progress) } catch { job.traceLost = true }
+    try { notify?.(++updates, job.id + ' ' + stage + ' (' + elapsedMs + ' ms)') } catch { /* optional */ }
+  }
   try {
-    notify?.(1, job.id + ' opening project')
+    progress('opening project')
     await launchProject(target)
     const timeout = AbortSignal.timeout(startupTimeout)
-    const waiting = signal ? AbortSignal.any([signal, timeout]) : timeout
+    waiting = signal ? AbortSignal.any([signal, timeout]) : timeout
     let stage = 'panel offline'
     for (;;) {
       let snapshot
@@ -69,16 +78,18 @@ export async function openProject({ host, ws, launchProject = launchPremiere, st
       if (snapshot?.state.project) {
         waiting.throwIfAborted()
         result = { jobId: job.id, ...verify(snapshot, true) }
+        progress('confirmed')
+        if (job.traceLost) result.warning = 'Some startup progress could not be recorded.'
         job.phase = 'done'
         job.result = { jobId: job.id, revision: result.revision, completed: 1, after: result.summary }
         return result
       }
       if (snapshot) stage = 'no active project'
-      job.progress = { stage }
+      progress(stage)
       await delay(500, undefined, { signal: waiting })
     }
   } catch (err) {
-    if (signal?.aborted || err.name === 'AbortError' || err.name === 'TimeoutError') {
+    if (waiting?.aborted || signal?.aborted || err.name === 'AbortError' || err.name === 'TimeoutError') {
       err = fault('UNCONFIRMED', 'Startup not confirmed (' + (job.progress?.stage || 'waiting for panel') +
         '). Check the Premiere home screen, dialogs and Pr Atelier panel. Inspect before launching again.')
     }

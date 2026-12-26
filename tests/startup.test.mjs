@@ -51,7 +51,52 @@ test('offline startup dispatches once, waits for CEP and confirms a sequence-fre
   const job = await session(host)('pr_job', { jobId:opened.jobId })
   assert.equal(job.phase, 'done')
   assert.equal(job.before, null)
+  assert.equal(job.progress.stage, 'confirmed')
+  assert.ok(job.progress.elapsedMs >= 0)
   assert.equal((await call('pr_verify', { jobId:opened.jobId })).matches, true)
+})
+
+test('the default 120s budget covers slow panel startup, with progress visible across sessions', async t => {
+  const { session, launches, snapshot, target } = fixture(t)
+  const timeouts = []
+  const timeout = AbortSignal.timeout
+  t.mock.method(AbortSignal, 'timeout', ms => {
+    timeouts.push(ms)
+    return timeout(ms)
+  })
+  const messages = []
+  const lookup = session(assert.fail)
+  let reads = 0, during
+  const call = session(async () => {
+    if (++reads <= 2) throw fault('OFFLINE', 'No session yet')
+    during = await lookup('pr_job', { jobId:messages[0].message.split(' ')[0] })
+    return snapshot(target)
+  }, { startupTimeout:undefined })
+  const r = await call('pr_open_project', open, undefined, (n, message) => messages.push({ n, message }))
+  assert.equal(r.launched, true)
+  assert.deepEqual(launches, [target])
+  assert.deepEqual(timeouts, [120000])
+  assert.equal(during.phase, 'unconfirmed')
+  assert.equal(during.progress.stage, 'panel offline')
+  assert.deepEqual(messages.map(m => m.n), [1, 2, 3])
+  assert.ok(messages.every(m => m.message.startsWith(r.jobId + ' ')))
+  assert.match(messages.at(-1).message, /confirmed/)
+  assert.equal((await lookup('pr_job', { jobId:r.jobId })).progress.stage, 'confirmed')
+})
+
+test('cancelling after dispatch keeps a single launch even if the adapter wraps the abort', async t => {
+  const { session, launches, snapshot, target } = fixture(t)
+  const ctrl = new AbortController()
+  const call = session(async () => {
+    if (!launches.length) return snapshot(null)
+    ctrl.abort()
+    throw fault('UNCONFIRMED', 'No response')
+  })
+  const r = await call('pr_open_project', open, ctrl.signal)
+  assert.equal(r.code, 'UNCONFIRMED')
+  assert.match(r.message, /Startup not confirmed/)
+  assert.deepEqual(launches, [target])
+  assert.equal((await call('pr_job', { jobId:r.jobId })).phase, 'failed')
 })
 
 test('no implicit launch, arbitrary executable, mock, read-only or invalid file access', async t => {
