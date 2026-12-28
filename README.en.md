@@ -8,9 +8,19 @@
 
 `Codex → Local MCP server → Pr Atelier panel → Premiere Pro`
 
-**v0.8.4** · Windows · Premiere Pro 2024 (24.5) · [Test results and limitations](docs/ACCEPTANCE.md#v084)
+**v0.8.5** · Windows · Premiere Pro 2024 (24.5) · [Test results and limitations](docs/ACCEPTANCE.md#v085)
 
-**Upgrade to 0.8.4 with CEP 0.5.1.** Quit Premiere normally, update the source, run `npm.cmd run setup` and reconnect MCP. The panel adds path-based import receipts and sequence renaming by ID. Native project creation, save and quit remain available.
+**0.8.5 adds decoded audio comparison.** From 0.8.4, update the source and reconnect MCP. Keep CEP 0.5.1. For workspaces with installed skills, run `npm.cmd run setup:skills` to refresh the guidance.
+
+After replacing media at the same path, verify the export against an independent reference mix with the same edit and time origin. This read-only check works with Premiere offline. For example, call `pr_quality` with the following workspace files.
+
+```json
+{"file":"export.mp4","audioReference":{"file":"mix.wav","cuts":[2.5,5],"toleranceMs":50,"windowSeconds":0.5}}
+```
+
+Inspect `audioComparison.matches` for differences (`false`) or insufficient evidence (`null`). A successful tool call only confirms analysis. Review `coverage`, the head, tail and cut-side `windows`, then listen to the flagged `intervals`. Add `delayMs / 1000` to absolute reference seconds to locate the corresponding export. Use zero tolerance to disable alignment. Quiet windows cannot establish content identity.
+
+The first audio streams must both be mono or both stereo. The scan checks each channel at 24 kHz in 100 ms blocks for dropouts, unexpected sound, correlation below 0.90 or an RMS level difference over 3 dB. Levels at or below −60 dBFS count as quiet. Supply up to 100 increasing cuts strictly inside the selected range of up to 600 seconds. Narrow the range if `audioComparison.truncated` is true. Changes in mix, speed or codec can affect results. The comparison leaves Premiere caches and media links untouched.
 
 If Premiere shortens a title containing slashes, inspect `sequenceId` and `actualName` and rename the sequence in place. Use `markers` to batch frame markers, `pr_preview` with a pixel crop to check fine edges, and `pr_quality` with evidence to review near-black shots. [Workflow and examples](docs/WORKFLOW.md#shot-review).
 
@@ -76,6 +86,7 @@ You'll see the marker on the timeline in Premiere. The configuration above inclu
 
 ## Working with your project
 
+- **Keep the current project open.** With a saved empty template, use `pr_new_project({"file":"edit/next.prproj","template":"blank.prproj"})`. This prepares a verified file offline. `prepared:true` and `opened:false` leave the desktop unchanged. The copy shares project IDs with its template. Verify by path later.
 - **Create, save and quit.** Use `pr_new_project({"file":"edit/new.prproj","launch":true})` in an existing directory. No template is required. With that project alone open, call `pr_save_project` with its relative `file` and current `revision`. This includes pending manual edits. To quit, pass the same path, the returned revision and the one-use `saveId` to `pr_quit` in the same session within ten minutes. The tool keeps Premiere’s native prompts and verifies process exit.
 - **Open a project** with `pr_open_project({"file":"edit/intro.prproj","launch":true})` and `--write`. Omit `launch` to check the active path only. If a different project is detected, it stays active. Enable the panel first during installation. Cold starts allow up to 120 seconds for panel readiness. Check `pr_job` for the current stage and elapsed time. After a timeout, inspect Premiere before retrying.
 - **Check individual frames** with `pr_preview({"frame":752})`. Sequence frames start at zero. For media files, use seconds. Request `pr_inspect({"section":"captions"})` for counts and time ranges from the saved Premiere 24.5 sequence.

@@ -8,9 +8,11 @@
 
 `Codex → 本地 MCP 服务 → Pr Atelier 面板 → Premiere Pro`
 
-**v0.8.4** · Windows · Premiere Pro 2024（24.5）· [实机验证与限制](docs/ACCEPTANCE.md#v084)
+**v0.8.5** · Windows · Premiere Pro 2024（24.5）· [验证范围与限制](docs/ACCEPTANCE.md#v085)
 
-**升级到 0.8.4 时请一并安装 CEP 0.5.1。** 正常退出 Premiere，更新源码后运行 `npm.cmd run setup`，再重连 MCP。新面板提供导入路径映射和按 ID 重命名序列。工程原生新建、保存和退出仍可使用。
+**0.8.5 增加导出音频比对。** 从 0.8.4 升级时，更新 MCP 源码并重连服务即可，继续使用 CEP 0.5.1。已安装项目技能的工作区可运行 `npm.cmd run setup:skills` 更新指引。
+
+同路径换源后，即使片段时长正确，也可能有局部错音。给 `pr_quality` 传独立的参考混音和剪点，逐声道核对整段、首尾及剪点两侧。无需打开 Premiere。[参数、回执与试听方法](docs/FINISHING.md#audio-reference)
 
 当 Premiere 缩短带斜杠的序列名时，检查回执中的 `sequenceId` 和 `actualName`。可以直接改名，无需重建。新增[按帧批量标记、1:1 局部预览和黑场取样](docs/WORKFLOW.md#shot-review)。
 
@@ -74,6 +76,7 @@ tool_timeout_sec = 630
 
 ## 使用须知
 
+- **保留当前工程**　已有空白模板时可用 `pr_new_project({"file":"edit/next.prproj","template":"blank.prproj"})` 离线准备新文件。`prepared:true`、`opened:false` 表示已核验磁盘副本，桌面工程保持原样。副本沿用模板 ID，稍后打开请核对路径。
 - **原生新建与退出**　`pr_new_project({"file":"edit/新工程.prproj","launch":true})` 在已有目录创建空工程，不需要模板。仅打开该工程时，向 `pr_save_project` 传入相对路径 `file` 和当前 `revision`，会一并保存手动修改。要退出，向 `pr_quit` 传相同路径、保存后返回的修订及一次性 `saveId`。需要同一会话，回执有效期十分钟。只请求正常退出，保留原生提示。[完整步骤](docs/WORKFLOW.md#native-project)
 - **打开工程**　启用 `--write` 后，用 `pr_open_project({"file":"edit/片头.prproj","launch":true})` 请求打开已有工作区工程。省略 `launch` 只核对路径。若检测到其他工程正在编辑，会停下并保留当前工程。首次使用仍需按安装步骤启用面板。冷启动最多等待 120 秒。可用 `pr_job` 跟踪阶段和耗时。超时后先核对工程与面板，避免重复启动。
 - **按帧验收**　用 `pr_preview({"frame":752})` 取从 0 开始计数的序列帧。用 `pr_inspect({"section":"captions"})` 查看 Pr 24.5 已保存字幕轨的条数与起止时间。[批次限制、启动诊断和导出回执](docs/WORKFLOW.md#project-open)

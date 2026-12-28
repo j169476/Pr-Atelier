@@ -45,6 +45,9 @@ export function readiness(options,connection,state) {
   const supported=/^24\.5\./.test(state?.version) && ['0.3.0','0.4.0','0.5.0','0.5.1'].includes(connection.panelVersion)
   return {
     projectCount:state?.projectCount, nativeLifecycle:!!write && ['0.5.0','0.5.1'].includes(connection.panelVersion),
+    createNow:!!(write && ws && connection.online && state?.projectCount === 0 && !state?.project &&
+      ['0.5.0','0.5.1'].includes(connection.panelVersion)),
+    prepareFromTemplate:!!(write && ws && options.backend === 'panel'),
     host:state?.version,project:state?.project?.name,sequence:active?state.active.name:null,
     projectFile:workspace ? ws.relative(state.project.path) : undefined,
     inWorkspace:workspace,control:!!write && !!state?.project,preview:!!preview && active && !!ws,

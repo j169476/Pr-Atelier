@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { ensure, fault } from './errors.mjs'
 import { mediaInfo } from './media.mjs'
+import { compareAudio } from './quality-audio.mjs'
 import { evidenceClock, visualEvidence } from './quality-evidence.mjs'
 import { fingerprint } from './workspace.mjs'
 
@@ -65,6 +66,8 @@ export async function quality(ws, args, signal) {
   const { file, start=0, blackSeconds=0.12, frozenSeconds=1, silenceSeconds=0.35, silenceDb=-45 } = args
   const input = ws.input(file)
   const stamp = fingerprint(input)
+  const reference = args.audioReference
+  const referenceStamp = reference && fingerprint(ws.input(reference.file))
   const { streams, format } = await mediaInfo(ws,{file},signal)
   const video = streams.find(s => s.codec_type === 'video')
   const audio = streams.find(s => s.codec_type === 'audio')
@@ -78,6 +81,7 @@ export async function quality(ws, args, signal) {
       'RANGE','Each intent range must span up to 600 seconds within the file.')
     ensure(r.label.trim(),'INVALID_ARGUMENT','Give each intent range a nonblank label.')
   }
+  const audioComparison = reference && await compareAudio(ws, input, audio, reference, start, end, signal)
   const cmd = ['-hide_banner','-nostdin','-nostats','-xerror','-protocol_whitelist','file,pipe',
     '-ss',String(start),'-t',String(end-start),'-i', input]
   if (video) cmd.push('-map','0:v:0','-vf',
@@ -100,6 +104,10 @@ export async function quality(ws, args, signal) {
   if (args.evidence) {
     Object.assign(data,await visualEvidence(input,video,data.intervals,start,end,stdout,args.evidence,signal))
     ensure(stamp === fingerprint(ws.input(file)),'STALE','Media changed during analysis.')
+  }
+  if (reference) {
+    ensure(referenceStamp === fingerprint(ws.input(reference.file)),'STALE','Reference audio changed during analysis.')
+    data.audioComparison = audioComparison
   }
   return { file, duration, start, end, video:video||null, audio:audio||null,
     thresholds:{blackSeconds,frozenSeconds,silenceSeconds,silenceDb,blackPictureRatio:0.98,blackPixelThreshold:0.1,freezeNoiseDb:-50},

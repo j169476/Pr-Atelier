@@ -12,6 +12,7 @@ async function processFile(tool, args, signal) {
     return await run(tool, ['-v', 'error', '-protocol_whitelist', 'file,pipe', ...args],
       { encoding: 'buffer', maxBuffer: 5000000, windowsHide: true, timeout: 20000, signal })
   } catch (e) {
+    signal?.throwIfAborted()
     throw fault('MEDIA', tool + ' failed. Check installation, codecs, file and timestamp. ' + (e.stderr || '').toString().slice(0, 220))
   }
 }

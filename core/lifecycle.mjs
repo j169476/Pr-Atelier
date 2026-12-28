@@ -7,6 +7,7 @@ import { summary } from './plan.mjs'
 import { fingerprint } from './workspace.mjs'
 import { launchPremiere } from './open-project.mjs'
 import { premiereProcess } from './premiere-process.mjs'
+import { stageTemplate } from './project-template.mjs'
 
 const sameProcess = (a, b) => !!a && !!b && a.pid === b.pid && a.started === b.started
 const samePath = (a, b) => !!a && !!b && !path.relative(a, b)
@@ -88,6 +89,8 @@ export function projectLifecycle(options, journal) {
   async function run(command, args, signal, notify) {
     const { file, revision, launch } = args
     const creating = command === 'create'
+    if (creating && args.template) return stageTemplate(ws, args, signal)
+    ensure(!args.templateSha256, 'INVALID_ARGUMENT', 'Supply template with templateSha256.')
     const target = creating ? ws.output(file, 'prproj') : ws.project(file)
     const original = creating ? null : fingerprint(target)
     signal?.throwIfAborted()
@@ -132,7 +135,7 @@ export function projectLifecycle(options, journal) {
       let project
       if (creating) {
         ensure(current.state.projectCount === 0 && !current.state.project, 'PROJECT_OPEN',
-          'Native creation requires a verified empty Premiere session.')
+          'Native creation needs an empty session. Pass template with a saved empty workspace .prproj and omit launch to prepare a file offline.')
         ws.output(file, 'prproj')
       } else {
         ensure(current.revision === revision && !(command === 'quit' && receipt.edited), 'STALE', 'Project changed. Inspect before continuing.')

@@ -1,5 +1,25 @@
 # Windows 实机验收
 
+<a id="v085"></a>
+
+## 0.8.5 导出音频比对
+
+Windows · Node.js 24.15.0 · FFmpeg 8.1.1 · 本地合成信号。此项测试在未连接 Premiere 的只读面板后端运行，继续使用 CEP 0.5.1。
+
+| 检查 | 实际观察 |
+| --- | --- |
+| 同路径替换 | 初次比对正常。将有错误的 WAV 覆盖测试副本后，复查定位到右声道 1.0–1.5 秒的缺声和 2.5–3.0 秒的不同波形。左声道与未改动的独立文件仍匹配 |
+| 时间偏移 | 合成 AAC 延迟 1,024 个 48 kHz 采样，测得 +21.333333 毫秒。关闭补偿后检出差异。提前的 WAV 测得 −20 毫秒。静音为主的样本在搜索上限测得 +50 毫秒 |
+| 证据与边界 | 检出首尾电平变化。双侧全静音、过短窗口与参考不足均未判为通过。MP4 的黑场证据、意图标记和声音比对可一同返回 |
+| 上限测试 | 另用 600 秒双声道 FLAC 做离线压力测试，包含周期性缺声和 +21.333333 毫秒延迟。检查 6,000 个块和 202 个取样窗，覆盖 100 个剪点。异常列表限制在 100 段并标明截断 |
+
+运行 `node --test tests/quality-audio.test.mjs` 可重跑短样本回归。以上用文件替换模拟局部异常，未定位 Premiere 缓存原因，也未测试清理缓存或自动重新链接。[参数与复核步骤](FINISHING.md#audio-reference)
+
+- 在已有其他工程时，用 `pr_new_project` 的 `template` 准备工作区空白副本。可用 `templateSha256` 固定模板，不能同时启用 launch。检查 gzip、工程结构、常见素材与序列标记、磁盘摘要及防覆盖。原生空工程仍要求没有打开的工程。
+- The optional `template` mode stages an empty saved project without contacting Premiere. Optionally pin `templateSha256`. Never combine it with launch. Checks cover gzip, project structure, common media and sequence tags, digest and exclusive creation. Opening the copy and verifying it in Premiere are separate steps.
+
+**0.8.5 release notes.** `pr_quality` can compare an exported file with an independent reference mix, using one delay estimate and per-channel checks at both ends, around edits and across the selected range. Offline synthetic tests detected a right-channel dropout and a waveform substitution after replacing a file at the same path. This verifies the comparison itself. The cause of the Premiere export issue remains unconfirmed.
+
 <a id="v084"></a>
 
 ## 0.8.4 序列确认、批量标记与像素复核

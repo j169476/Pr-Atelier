@@ -134,8 +134,12 @@ export function contracts({ write, preview, backend }) {
     obj({ directory: file, file }, [])))
   if (real) tools.push(
     tool('pr_timeline','Read the saved Pr 24.5 working sequence, track locks, native link groups and frame spans. Save edits before relying on this snapshot.',obj({})),
-    tool('pr_quality', 'Scan up to 600 seconds for black, still or quiet intervals, loudness and true peak. Optional intentRanges annotate candidates in absolute file seconds without suppressing them. With --preview, evidence:{} adds a first/middle/last PNG and source pixel measurements for black and frozen candidates (offset 0, limit 3, highlightThreshold 64).',
+    tool('pr_quality', 'Scan up to 600 seconds for black, still or quiet intervals, loudness and true peak. Optional audioReference compares a time-aligned mix per channel across the scan, at head/tail and around cuts. Inspect audioComparison.matches and coverage. Optional intentRanges annotate candidates in absolute file seconds without suppressing them. With --preview, evidence:{} adds a first/middle/last PNG and source pixel measurements for black and frozen candidates (offset 0, limit 3, highlightThreshold 64).',
       obj({file, start:at, end:at, blackSeconds:range(0.04,60), frozenSeconds:range(0.1,60), silenceSeconds:range(0.05,60), silenceDb:range(-90,-10),
+        audioReference:obj({file,
+          cuts:{type:'array',items:at,maxItems:100,description:'Increasing absolute seconds strictly inside the scan. Use a reference with the same edit and time origin.'},
+          toleranceMs:{...range(0,100),description:'Search for one fixed delay in either direction. Default 50 ms, zero disables alignment.'},
+          windowSeconds:{...range(0.1,2),description:'Head, tail and each cut side, clipped at adjacent boundaries. Default 0.5 seconds.'}},['file']),
         intentRanges:array(obj({start:at,end:at,label:str(80),type:choice('black','frozen','silence')},['start','end','label']),16),
         ...(preview && {evidence:obj({offset:integer(499),limit:{...integer(4),minimum:1},highlightThreshold:{...integer(255),minimum:1}},[])})},['file'])),
     tool('pr_transcribe', 'Offline speech recognition. Supply file, or revision for a temporary Premiere WAV mixdown (--write --preview). Up to 600 seconds. Returns timed cues. Use words for karaoke, cleanup for silence, filler, phrase and repeat detection.',
@@ -156,8 +160,8 @@ export function contracts({ write, preview, backend }) {
       width:{ ...integer(1024), minimum:1 }, height:{ ...integer(1024), minimum:1 } }) }, [])))
   if (write) {
     if (real) tools.push(
-      tool('pr_new_project', 'Create a native empty .prproj at a new workspace path. Parent directories must already exist. With launch=true, start Premiere without a template if stopped. Requires panel 0.5.0 or 0.5.1 and zero open projects.',
-        obj({ file, launch:bool }, ['file']), false),
+      tool('pr_new_project', 'Create a native empty workspace .prproj with zero projects open, panel 0.5.0 or 0.5.1. launch=true can start Premiere. Alternatively supply template (saved empty workspace .prproj) for an offline copy, optionally pin templateSha256. Never opens a template copy or changes the desktop. Existing parent required.',
+        obj({ file, launch:bool, template:file, templateSha256:revision }, ['file']), false),
       tool('pr_save_project', 'Explicitly save the sole open workspace project including manual changes. Returns a same-session saveId and file digest.',
         obj({ file, revision }), false),
       tool('pr_quit', 'Request normal Premiere exit after pr_save_project. Use the same file, returned revision and single-use saveId within ten minutes. Keeps native prompts. Never forces exit.',

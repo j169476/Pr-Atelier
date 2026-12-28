@@ -13,4 +13,6 @@ On Premiere 24.5 with panel 0.4.0, select one audio clip or pass `clipId`. Run o
 
 Automatic analysis uses the first source audio stream at normal forward speed. Noise may trigger ducking. Check `pr_effects`, audition joins and meter the render with `pr_quality`.
 
+For an unchanged mix, compare against an independent master with `pr_quality({"file":"export.mp4","audioReference":{"file":"mix.wav","cuts":[2.5,5]}})`. Check the fixed delay and inspect both channels. Intentional gain, ducking or retiming can trigger differences.
+
 For whole-track `mute`, specify `kind`, zero-based `track` and `muted`. For fades, resolve an `audioTransition` through `pr_catalog` and apply `transition` separately.

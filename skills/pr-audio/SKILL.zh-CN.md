@@ -8,4 +8,6 @@
 
 自动分析读取常速正放片段所用源文件的第一路音频。噪声也可能触发压低。用 `pr_effects` 回读，试听衔接，并用 `pr_quality` 测成片响度。
 
+若混音应保持一致，用 `pr_quality({"file":"export.mp4","audioReference":{"file":"mix.wav","cuts":[2.5,5]}})` 与独立母带比对。复核固定延迟与两个声道。主动调节增益、压低背景音和变速都会引起差异。
+
 整轨静音用 `mute`，指定 `kind`、从 0 开始的 `track` 和 `muted`。淡入淡出用 `pr_catalog` 查找 `audioTransition`，再单独执行 `transition`。

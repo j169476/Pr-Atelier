@@ -1,5 +1,7 @@
 # 工程与副本
 
+已有工程时，`pr_new_project` 传 `file` 和已保存的空白工程 `template`，省略 launch。检查 prepared 和路径，副本尚未打开。
+
 面板 0.5.1 支持 `pr_new_project({"file":"edit/新工程.prproj","launch":true})` 无模板启动和原生新建。路径必须尚未占用。仅打开该工程时，向 `pr_save_project` 传 `file` 和 `revision` 明确保存全部修改。需要退出时，在同一会话十分钟内向 `pr_quit` 传相同的路径、保存后返回的 `revision` 和一次性 `saveId`。保留原生提示，写入超时先核对结果。
 
 用 `pr_open_project({"file":"edit/片头.prproj"})` 核对已有工作区工程的路径。需要启动时加 `"launch":true`。检测到其他活动工程后会停止。超时后先检查宿主再重试。工程副本可能共用 ID。

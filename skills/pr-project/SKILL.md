@@ -5,6 +5,8 @@ description: Select Premiere Pro projects and sequences, organize bins, save a c
 
 # Projects and copies
 
+When occupied, `pr_new_project` with `file` and `template` prepares an offline copy of a saved empty workspace project. Omit launch. Check prepared and path.
+
 With panel 0.5.1, `pr_new_project({"file":"edit/new.prproj","launch":true})` starts an empty host when needed. Pick a new path. With only this project open, explicitly save all changes using `pr_save_project` with `file` and `revision`. To exit, pass its `file` path, returned `revision` and one-use `saveId` to `pr_quit` within ten minutes in the same session. Preserve native prompts. Never retry a timed-out write blindly.
 
 Use `pr_open_project({"file":"edit/intro.prproj"})` to verify an existing workspace path. Add `"launch":true` only to request startup. A detected different project blocks launch. After a timeout, inspect the host before retrying. Project copies can share IDs.

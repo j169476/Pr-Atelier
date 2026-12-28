@@ -74,6 +74,7 @@ export const techniques = [
   { id:'delivery-check', tasks:['verify','media'], skills:['verify','media'],
     tools:['pr_media','pr_quality'], ops:[], checks:['file'],evidence:workflow,
     steps:['Select the exported media file. Compare streams, duration and frame rate with the intended delivery.',
+      'When an aligned reference mix is available, pass audioReference with file and cut times to pr_quality. Review the fixed delay, coverage and channel differences.',
       'Review the pr_quality intervals. Inspect flagged frames and listen before classifying anomalies as faults.'] }
 ]
 export const styles = [
